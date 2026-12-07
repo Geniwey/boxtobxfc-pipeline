@@ -1,4 +1,3 @@
-Leicester City 2016
 Steaua Bucarest 1986
 Cristiano Ronaldo 2014
 Alemania 2014
@@ -30,3 +29,4 @@ Rogerio Ceni
 Cristiano Ronaldo 2014
 Just Fontaine 1958
 Leicester City 2016
+Sadio Mané 2015
