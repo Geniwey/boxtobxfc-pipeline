@@ -1,4 +1,3 @@
-Alemania
 Juventus
 Hakan Sukur 2002
 Brasil
@@ -30,3 +29,4 @@ Leicester City 2016
 Lionel Messi 2012
 Real Madrid
 Sadio Mané 2015
+Steaua Bucarest 1986
