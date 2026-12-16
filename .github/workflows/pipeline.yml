@@ -1,12 +1,12 @@
 # ==============================================================================
-# ⚽ BOX TO BOX FC - MOTION ENGINE v62.1 (30FPS GRAPHICS + SOUND DESIGN + 0% COPY)
+# ⚽ BOX TO BOX FC - MOTION ENGINE v62.2 (30FPS GRAPHICS + SOUND DESIGN + 0% COPY)
 # - Soporte total claves GROQ_API_KEY / _1 / _2 / _3 + Respaldo IA + 5 Capítulos
-# - 6 Escenas Animadas 30fps sin solape con subtítulos + Pexels 100% Fútbol
+# - 6 Escenas Animadas 30fps blindadas + Pexels 100% Fútbol
 # - Sound Design Broadcast (Air Whoosh + Sub-Bass Punch + Sidechain -14 LUFS)
 # - Git Sync sin conflictos aunque se ejecuten Short y Largo a la vez
 # ==============================================================================
 
-name: "Box to Box FC - Motion Engine v62.1"
+name: "Box to Box FC - Motion Engine v62.2"
 
 concurrency:
   group: render-b2b-v62
@@ -193,7 +193,7 @@ jobs:
           print(f"🔑 Claves Groq detectadas: {len(keys)}")
 
           def llamar_ia(prompt, max_tok=2800):
-              modelos = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
+              modelos = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "qwen/qwen3-32b", "gemma2-9b-it"]
               for key in keys:
                   for mod in modelos:
                       try:
@@ -214,18 +214,19 @@ jobs:
                           print(f"⚠️ Error conexión Groq ({mod}): {e}")
                           continue
 
-              # Respaldo gratuito sin clave si Groq no responde
-              try:
-                  res_p = requests.post(
-                      "https://text.pollinations.ai/",
-                      json={"messages": [{"role": "user", "content": prompt}], "model": "openai"},
-                      timeout=45
-                  )
-                  if res_p.status_code == 200 and len(res_p.text.strip()) > 150:
-                      print("✅ Guion IA generado con respaldo gratuito")
-                      return res_p.text.strip()
-              except Exception:
-                  pass
+              for p_mod in ["openai", "mistral"]:
+                  try:
+                      res_p = requests.post(
+                          "https://text.pollinations.ai/",
+                          headers={"User-Agent": "Mozilla/5.0", "Content-Type": "application/json"},
+                          json={"messages": [{"role": "user", "content": prompt}], "model": p_mod},
+                          timeout=45
+                      )
+                      if res_p.status_code == 200 and len(res_p.text.strip()) > 150:
+                          print(f"✅ Guion IA generado con respaldo gratuito ({p_mod})")
+                          return res_p.text.strip()
+                  except Exception:
+                      continue
               return None
 
           def extract_tag(raw, tag):
@@ -342,28 +343,28 @@ jobs:
                   if len(c_txt) > 60:
                       proyecto["capitulos"].append({"titulo": c_tit, "texto": c_txt})
 
-              # Garantía absoluta de 5 capítulos si la IA falla o corta el texto
+              # Garantía absoluta de 5 capítulos si no hay API key o falla la red
               if len(proyecto["capitulos"]) < 3:
                   proyecto["capitulos"] = [
                       {
                           "titulo": "El contexto del fenómeno",
-                          "texto": f"{elegido['contexto']} Para entender por qué este episodio cambió la forma de analizar el fútbol moderno hay que mirar mucho más allá del marcador final. En aquel momento, prácticamente ningún cuerpo técnico de élite estaba preparado para responder a una propuesta tan agresiva en el uso del espacio y del ritmo competitivo. Cada posesión tenía un propósito vertical muy claro y obligaba al bloque rival a tomar decisiones límite cada pocos segundos."
+                          "texto": f"{elegido['contexto']} Para entender por qué el caso de {proyecto['protagonista']} cambió la forma de analizar el fútbol moderno hay que mirar mucho más allá del marcador final. En aquel momento, prácticamente ningún cuerpo técnico de élite estaba preparado para responder a una propuesta tan agresiva en el uso del espacio y del ritmo competitivo. Cada posesión tenía un propósito vertical muy claro y obligaba al bloque rival a tomar decisiones límite cada pocos segundos."
                       },
                       {
                           "titulo": "La pizarra táctica al desnudo",
-                          "texto": f"Cuando llevamos esta secuencia a la pizarra táctica bajo el concepto de {elegido['concepto_tactico']}, salta a la vista la superioridad posicional. Mientras el equipo defensor basculaba tarde hacia el costado fuerte, dos atacantes atacaban simultáneamente el intervalo entre central y lateral. Ese movimiento coordinado generaba una ventaja de varios metros que convertía cada recuperación en una ocasión clara de gol antes de que el rival pudiera replegarse."
+                          "texto": f"Cuando llevamos esta secuencia a la pizarra táctica bajo el concepto de {proyecto['concepto_tactico']}, salta a la vista la superioridad posicional. Mientras el equipo defensor basculaba tarde hacia el costado fuerte, dos atacantes atacaban simultáneamente el intervalo entre central y lateral. Ese movimiento coordinado generaba una ventaja de varios metros que convertía cada recuperación en una ocasión clara de gol antes de que el rival pudiera replegarse."
                       },
                       {
                           "titulo": "El impacto de los datos reales",
-                          "texto": f"Los registros estadísticos confirman la magnitud de lo ocurrido: {elegido['num_clave']} {elegido['unidad_clave'].lower()} en escenarios de máxima exigencia competitiva. No se trató de una racha aislada ni de simple fortuna en el remate, sino de una estructura diseñada para multiplicar las llegadas al área con ventajas limpias. Incluso comparándolo con los mejores equipos de las cinco grandes ligas europeas, la diferencia de eficacia es abismal."
+                          "texto": f"Los registros estadísticos confirman la magnitud de lo ocurrido: {proyecto['num_clave']} {proyecto['unidad_clave'].lower()} en escenarios de máxima exigencia competitiva. No se trató de una racha aislada ni de simple fortuna en el remate, sino de una estructura diseñada para multiplicar las llegadas al área con ventajas limpias. Incluso comparándolo con los mejores equipos de las cinco grandes ligas europeas, la diferencia de eficacia es abismal."
                       },
                       {
-                          "titulo": f"El punto de quiebre en el minuto {elegido['minuto_clave']}",
-                          "texto": f"El momento decisivo llegaba siempre alrededor del minuto {elegido['minuto_clave']}, cuando el desgaste acumulado empezaba a abrir grietas entre líneas. En esa franja del encuentro, cualquier pérdida en zona de iniciación se pagaba carísima porque los apoyos cercanos desaparecían. Ahí es donde la preparación física y la lectura de espacios marcaban una distancia insalvable frente a equipos acostumbrados a dominar solo desde la posesión lenta."
+                          "titulo": f"El punto de quiebre en el minuto {proyecto['minuto_clave']}",
+                          "texto": f"El momento decisivo llegaba siempre alrededor del minuto {proyecto['minuto_clave']}, cuando el desgaste acumulado empezaba a abrir grietas entre líneas. En esa franja del encuentro, cualquier pérdida en zona de iniciación se pagaba carísima porque los apoyos cercanos desaparecían. Ahí es donde la preparación física y la lectura de espacios marcaban una distancia insalvable frente a equipos acostumbrados a dominar solo desde la posesión lenta."
                       },
                       {
                           "titulo": "Lección para el fútbol actual",
-                          "texto": "Hoy vivimos en una era dominada por el control posicional, las posesiones largas y el miedo a perder el balón en zonas comprometidas. Sin embargo, este análisis demuestra que la verticalidad, la valentía táctica y la velocidad de ejecución siguen siendo las armas más letales del deporte rey. Ahora te pregunto a ti: ¿qué equipo actual tiene la personalidad necesaria para imponer este estilo en las grandes noches europeas? Déjalo en comentarios."
+                          "texto": f"Hoy vivimos en una era dominada por el control posicional, las posesiones largas y el miedo a perder el balón en zonas comprometidas. Sin embargo, el ejemplo de {proyecto['protagonista']} demuestra que la verticalidad, la valentía táctica y la velocidad de ejecución siguen siendo las armas más letales del deporte rey. Ahora te pregunto a ti: ¿qué equipo actual tiene la personalidad necesaria para imponer este estilo en las grandes noches europeas? Déjalo en comentarios."
                       }
                   ]
 
@@ -426,7 +427,10 @@ jobs:
                   gTTS(text=txt_clean, lang='es').save(f"cap_{idx}.mp3")
 
               os.system(f'ffmpeg -y -i cap_{idx}.mp3 -af "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB" -acodec pcm_s16le -ar 44100 -ac 1 cap_{idx}.wav 2>/dev/null')
-              dur_cap = float(subprocess.check_output(f'ffprobe -v quiet -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 cap_{idx}.wav', shell=True).decode().strip() or "10.0")
+              dur_cap = float(subprocess.check_output(f'ffprobe -v quiet -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 cap_{idx}.wav', shell=True).decode().strip() or "0")
+              if dur_cap < 1.5:
+                  os.system(f'ffmpeg -y -i cap_{idx}.mp3 -acodec pcm_s16le -ar 44100 -ac 1 cap_{idx}.wav 2>/dev/null')
+                  dur_cap = float(subprocess.check_output(f'ffprobe -v quiet -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 cap_{idx}.wav', shell=True).decode().strip() or "10.0")
 
               capitulos_audio.append({
                   "idx": idx,
@@ -530,7 +534,6 @@ jobs:
               for gy in range(0, H, 64):
                   dbg.line([(0, gy), (W, gy)], fill=(15, 22, 36), width=1)
 
-              # Eje central subido en Short para dejar zona libre a los subtítulos abajo
               base_cy = int(H * 0.42) if modo == "short" else H // 2
 
               for f in range(total_frames):
@@ -622,7 +625,7 @@ jobs:
                           by = cy - 135 + bi * 110
                           draw_txt(dr, bx0, by - 24, lbl, f_tag, (235, 240, 250), align="left")
                           dr.rounded_rectangle([bx0, by, bx0 + bw_max, by + 42], radius=12, fill=(20, 28, 46))
-                          cur_w = max(24, int(bw_max * ratio * prog))
+                          cur_w = max(26, int(bw_max * ratio * prog))
                           dr.rounded_rectangle([bx0, by, bx0 + cur_w, by + 42], radius=12, fill=col)
                           pct_txt = f"{int(ratio * 100 * prog)}%"
                           draw_txt(dr, bx0 + cur_w + 18, by + 21, pct_txt, f_tag, col, align="left")
@@ -635,7 +638,7 @@ jobs:
 
                       dr.rounded_rectangle([lx0, cy - 10, lx1, cy + 10], radius=8, fill=(35, 48, 75))
                       target_ratio = proy["minuto_clave"] / 90.0
-                      cur_x = int(lx0 + lw * min(target_ratio, prog * target_ratio * 1.15))
+                      cur_x = max(lx0 + 18, int(lx0 + lw * min(target_ratio, prog * target_ratio * 1.15)))
                       dr.rounded_rectangle([lx0, cy - 10, cur_x, cy + 10], radius=8, fill=(0, 255, 140))
 
                       for m_mark, m_txt in [(lx0, "0'"), (cx, "45'"), (lx1, "90'")]:
@@ -651,14 +654,12 @@ jobs:
                       prog = ease_out_cubic(t_norm * 1.35)
                       draw_txt(dr, cx, cy - 210, "CHOQUE DE ESTRUCTURAS TÁCTICAS", f_med, (0, 225, 255))
                       card_w = int(W * 0.38)
-                      # Tarjeta izquierda 4-3-3
                       lx0, ly0 = cx - card_w - 25, cy - 140
                       dr.rounded_rectangle([lx0, ly0, lx0 + card_w, ly0 + 300], radius=20, fill=(14, 24, 38), outline=(0, 255, 140), width=4)
                       draw_txt(dr, lx0 + card_w // 2, ly0 + 55, "4 - 3 - 3", f_title, (0, 255, 140))
                       draw_txt(dr, lx0 + card_w // 2, ly0 + 115, "PRESIÓN ALTA", f_tag, (255, 255, 255))
                       draw_txt(dr, lx0 + card_w // 2, ly0 + 210, f"+{int(42 * prog)}% xG", f_title, (255, 215, 0))
 
-                      # Tarjeta derecha 4-2-3-1
                       rx0, ry0 = cx + 25, cy - 140
                       dr.rounded_rectangle([rx0, ry0, rx0 + card_w, ry0 + 300], radius=20, fill=(24, 16, 26), outline=(255, 65, 95), width=4)
                       draw_txt(dr, rx0 + card_w // 2, ry0 + 55, "4 - 2 - 3 - 1", f_title, (255, 65, 95))
@@ -741,12 +742,10 @@ jobs:
           sfx[m0] += np.exp(-9.0 * t0) * np.sin(2 * np.pi * (74.0 - 42.0 * t0) * t0) * 0.85
 
           for trig in np.arange(4.3, total_dur - 0.5, 4.3):
-              # Air whoosh suave antes del cambio de escena
               mw = (t >= trig - 0.28) & (t < trig + 0.08)
               tw = (t[mw] - (trig - 0.28)) / 0.36
               env_w = np.sin(np.pi * tw) ** 2
               sfx[mw] += whoosh_noise[mw] * env_w * 0.42
-              # Golpe grave profundo (Sub-Bass Drop)
               md = (t >= trig) & (t < trig + 0.45)
               td = t[md] - trig
               sfx[md] += np.exp(-9.5 * td) * np.sin(2 * np.pi * (72.0 - 40.0 * td) * td) * 0.78
@@ -821,6 +820,14 @@ jobs:
               for s in wdata.get("segments", []) for w in s.get("words", []) if w.get("word", "").strip()
           ]
 
+          # Respaldo de subtítulos sincronizados si Whisper no devolvió palabras
+          if not all_words:
+              raw_words = " ".join(c["texto"] for c in proy.get("capitulos", [])).split()
+              if raw_words:
+                  step_t = dur / len(raw_words)
+                  for wi, wt in enumerate(raw_words):
+                      all_words.append({"word": wt, "start": wi * step_t, "end": (wi + 1) * step_t})
+
           def fmt_ass(s):
               return f"{int(s//3600)}:{int((s%3600)//60):02d}:{int(s%60):02d}.{min(int(round((s%1)*100)),99):02d}"
 
@@ -882,7 +889,9 @@ jobs:
                   draw_txt(dr, 100, 100, f"CAPÍTULO 0{idx+1}", get_font(28), (0, 255, 140, 255), "left")
                   draw_txt(dr, 100, 142, cap["titulo"].upper()[:38], get_font(44), (255, 255, 255, 255), "left")
                   im.save(ov_f)
-                  overlays.append({"file": ov_f, "s": cap["start"] + 0.5, "e": min(cap["end"] - 0.5, cap["start"] + 7.5)})
+                  ov_s = round(cap["start"] + 0.5, 2)
+                  ov_e = round(max(ov_s + 1.5, min(cap["end"] - 0.3, cap["start"] + 7.5)), 2)
+                  overlays.append({"file": ov_f, "s": ov_s, "e": ov_e})
 
           ass_p = os.path.abspath("subs.ass").replace(":", "\\:")
           f_dir = os.path.expanduser("~/.fonts").replace(":", "\\:")
@@ -935,7 +944,7 @@ jobs:
 
               cap_clip = tl["capitulos"][min(2, len(tl["capitulos"]) - 1)]
               clip_start = cap_clip["start"]
-              clip_dur = min(32.0, cap_clip["end"] - clip_start)
+              clip_dur = max(12.0, min(32.0, cap_clip["end"] - clip_start))
 
               banner_clip = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
               dbc = ImageDraw.Draw(banner_clip)
@@ -1083,5 +1092,5 @@ jobs:
           fi
 
           git add ultimos_equipos.txt ultimos_pexels_ids.txt
-          git commit -m "Memoria editorial v62.1" || echo "Sin cambios"
+          git commit -m "Memoria editorial v62.2" || echo "Sin cambios"
           git push origin main || echo "Push fallido"
