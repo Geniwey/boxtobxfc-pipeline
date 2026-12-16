@@ -1,11 +1,15 @@
 # ==============================================================================
-# ⚽ BOX TO BOX FC - PIPELINE v50.0 (SISTEMA CAMALEÓN + 6 GRÁFICOS INTELIGENTES)
+# ⚽ BOX TO BOX FC - ESTUDIO IA AUTÓNOMO v60.0 (100% GITHUB - SIN ACTIVEPIECES)
+# - Shorts Diarios (13:30 y 20:30 CET) con Noticias Reales + Historias Épicas
+# - Documentales Largos 4-5 Min (Miércoles y Domingos 18:00 CET) + Miniatura CTR
+# - Auto-Clipper Vertical derivado de cada vídeo largo
+# - Arte IA Gratuito (Pollinations Flux) + Ken Burns + Pexels Estadio Filtrado
 # ==============================================================================
 
-name: "Box to Box FC - Pipeline v50.0"
+name: "Box to Box FC - Estudio IA v60.0"
 
 concurrency:
-  group: render-b2b-unico
+  group: render-b2b-v60
   cancel-in-progress: false
 
 env:
@@ -15,31 +19,43 @@ env:
   LC_ALL: "C.UTF-8"
 
 on:
-  repository_dispatch:
-    types: [render-video]
+  schedule:
+    # SHORTS DIARIOS (2 al día en hora punta España/LATAM - anti-spam):
+    # 11:30 UTC = 12:30 CET (Invierno) / 13:30 CEST (Verano)
+    # 18:30 UTC = 19:30 CET (Invierno) / 20:30 CEST (Verano)
+    - cron: "30 11,18 * * *"
+
+    # DOCUMENTALES LARGOS 4-5 MIN (Miércoles y Domingos):
+    # 17:00 UTC = 18:00 CET (Invierno) / 19:00 CEST (Verano)
+    - cron: "0 17 * * 3,0"
+
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: "Tipo de vídeo a producir"
+        required: true
+        default: "short"
+        type: choice
+        options:
+          - short
+          - largo
 
 permissions:
   contents: write
   actions: write
 
 jobs:
-  render-and-publish:
+  producir-y-publicar:
     runs-on: ubuntu-22.04
-    timeout-minutes: 45
-
-    outputs:
-      youtube_status: ${{ steps.youtube.outputs.youtube_status }}
-      video_duration: ${{ steps.audio_bg_gen.outputs.video_duration }}
-      titulo_corto: ${{ steps.extraer.outputs.titulo_corto }}
+    timeout-minutes: 55
 
     steps:
-
       - name: "📂 Checkout del repositorio"
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - name: "🛠️ Instalar dependencias y fuentes Broadcast"
+      - name: "🛠️ Instalar motor multimedia y fuentes Broadcast"
         timeout-minutes: 15
         env:
           DEBIAN_FRONTEND: noninteractive
@@ -55,872 +71,731 @@ jobs:
             echo "FONT_NAME=Bebas Neue" >> $GITHUB_ENV
           fi
           fc-cache -fv "$HOME/.fonts" >/dev/null 2>&1 || true
-          python3 -m pip install --quiet openai-whisper edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy tqdm Pillow --break-system-packages 2>/dev/null || python3 -m pip install --quiet openai-whisper edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy tqdm Pillow
+          python3 -m pip install --quiet openai-whisper edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow --break-system-packages 2>/dev/null || python3 -m pip install --quiet openai-whisper edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow
           python3 -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu --break-system-packages 2>/dev/null || python3 -m pip install --quiet torch --index-url https://download.pytorch.org/whl/cpu
 
-      - name: "📝 Extraer y sanear textos del Payload"
-        id: extraer
-        timeout-minutes: 2
+      - name: "🧠 Cerebro Editorial IA (Noticias Reales RSS + Guionista Groq)"
+        id: cerebro
+        timeout-minutes: 8
         env:
-          TITULO_RAW: ${{ github.event.client_payload.titulo }}
-          TITULO_VIRAL_RAW: ${{ github.event.client_payload.titulo_viral }}
-          DESCRIPCION_RAW: ${{ github.event.client_payload.descripcion }}
-          SCRIPT_RAW: ${{ github.event.client_payload.script_text }}
-          EQUIPO_RAW: ${{ github.event.client_payload.equipo_usado }}
-          BUSQUEDA_RAW: ${{ github.event.client_payload.busqueda_pexels }}
+          GROQ_API_KEY_1: ${{ secrets.GROQ_API_KEY_1 }}
+          GROQ_API_KEY_2: ${{ secrets.GROQ_API_KEY_2 }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODO: ${{ github.event.inputs.modo }}
         run: |
-          cat << 'EOF' > payload.json
-          ${{ toJson(github.event.client_payload) }}
-          EOF
-
-          cat << 'PYTHON_EXTRAER' > /tmp/extraer.py
-          import os, sys, re, json
+          cat << 'PYTHON_CEREBRO' > /tmp/cerebro.py
+          import os, sys, re, json, time, random, hashlib, requests
+          import xml.etree.ElementTree as ET
           sys.stdout.reconfigure(encoding='utf-8')
 
-          payload = {}
-          try:
-              payload = json.load(open('payload.json', 'r', encoding='utf-8'))
-          except Exception:
-              payload = {}
+          # 1. Determinar modo (short vs largo 4-5 min)
+          ev_name = os.environ.get('EVENT_NAME', '')
+          ev_sched = os.environ.get('EVENT_SCHEDULE', '')
+          inp_modo = os.environ.get('INPUT_MODO', 'short').strip().lower()
 
-          def clean(t):
-              if not t: return ''
-              t = str(t).lstrip('\ufeff').replace('\u00a0', ' ')
-              for c in ['\u200b','\u200c','\u200d','\u200e','\u200f','\u2060','\u00ad']:
-                  t = t.replace(c, '')
-              t = t.replace('\u2019',"'").replace('\u201c','"').replace('\u201d','"')
-              t = re.sub(r'\[(TITULO|TITULO_VIRAL|HOOK|OPCION_A|OPCION_B|DATO_\d|DESCRIPCION|GUION|PEXELS_\d|FIN)\]', '', t, flags=re.I)
-              return re.sub(r' {2,}', ' ', re.sub(r'\n{3,}', '\n\n', t)).strip()
+          if ev_name == 'schedule':
+              modo = 'largo' if '17 * * 3,0' in ev_sched else 'short'
+          else:
+              modo = inp_modo if inp_modo in ['short', 'largo'] else 'short'
 
-          def sanitize_tts(t):
-              t = re.sub(r'\[(TITULO|TITULO_VIRAL|HOOK|OPCION_A|OPCION_B|DATO_\d|DESCRIPCION|GUION|PEXELS_\d|FIN)\]', '', t, flags=re.I)
-              return re.sub(r'[^\w\s\.,;:\?!¡¿áéíóúÁÉÍÓÚñÑüÜ\%\-]', '', re.sub(r'[\*\"\'\«\»\(\)\[\]\{\}\#\_\|\~]', '', t)).strip()
+          print(f"🎯 Modo de producción activado: {modo.upper()}")
 
-          raw_title = (
-              os.environ.get('TITULO_RAW', '').strip()
-              or os.environ.get('TITULO_VIRAL_RAW', '').strip()
-              or str(payload.get('titulo') or payload.get('titulo_viral') or '').strip()
-          )
-          equipo_raw = clean(os.environ.get('EQUIPO_RAW', '') or payload.get('equipo_usado', '') or 'Fútbol')
-          equipo = (equipo_raw.splitlines()[0].strip()[:36] if equipo_raw else 'Fútbol') or 'Fútbol'
+          # 2. Cargar memoria de temas usados (evita repetir durante 45 vídeos)
+          usados = set()
+          if os.path.exists('ultimos_equipos.txt'):
+              for line in open('ultimos_equipos.txt', 'r', encoding='utf-8'):
+                  if line.strip():
+                      usados.add(line.strip().lower())
 
-          clean_title_lines = re.sub(r'[\*\"\'\«\»\_\|\~]', '', clean(raw_title)).splitlines()
-          titulo = (clean_title_lines[0].strip()[:90] if clean_title_lines else '')
-          if not titulo or titulo == '⚽ Box to Box FC':
-              titulo = f"El dato de {equipo} que nadie cuenta 🚨"
+          # 3. Scraper RSS en tiempo real de noticias de fútbol (2026)
+          def obtener_noticias_reales():
+              feeds = [
+                  "https://e00-marca.uecdn.es/rss/futbol/primera-division.xml",
+                  "https://e00-marca.uecdn.es/rss/futbol/champions-league.xml",
+                  "https://feeds.as.com/mrss-s/pages/as/site/as.com/section/futbol/portada/",
+                  "https://www.espn.com/espn/rss/soccer/news"
+              ]
+              noticias = []
+              headers = {'User-Agent': 'Mozilla/5.0'}
+              for url in feeds:
+                  try:
+                      r = requests.get(url, headers=headers, timeout=8)
+                      if r.status_code == 200:
+                          root = ET.fromstring(r.content)
+                          for item in root.findall('.//item')[:8]:
+                              t_el = item.find('title')
+                              d_el = item.find('description')
+                              if t_el is not None and t_el.text:
+                                  tit = re.sub(r'<[^>]+>', '', t_el.text).strip()
+                                  desc = re.sub(r'<[^>]+>', '', (d_el.text if d_el is not None and d_el.text else '')).strip()[:260]
+                                  slug_id = hashlib.md5(tit[:40].lower().encode('utf-8')).hexdigest()[:10]
+                                  if len(tit) > 20 and slug_id not in usados:
+                                      noticias.append({
+                                          'id': f"news_{slug_id}",
+                                          'tipo': 'actualidad',
+                                          'protagonista': tit[:42],
+                                          'contexto': f"NOTICIA DE ÚLTIMA HORA: {tit}. Detalle: {desc}",
+                                          'hook': "ÚLTIMA HORA",
+                                          'tema_visual': "dramatic modern European football stadium at night under floodlights, breaking sports news atmosphere, photorealistic 8k"
+                                      })
+                  except Exception:
+                      continue
+              random.shuffle(noticias)
+              return noticias
 
-          raw_desc = os.environ.get('DESCRIPCION_RAW', '').strip() or str(payload.get('descripcion') or '').strip()
-          descripcion = clean(raw_desc)[:4900] or f"¿Qué opinas sobre {equipo}? Te leo abajo 👇 #Futbol #Shorts #BoxToBoxFC"
+          # 4. Banco ampliado de 40 historias y misterios tácticos profundos
+          HISTORIAS_PROFUNDO = [
+              {"id": "messi_91", "protagonista": "Lionel Messi 2012", "contexto": "Marcó 91 goles oficiales en un año natural (79 con el Barça y 12 con Argentina) en 69 partidos, promediando un gol cada 66 minutos.", "hook": "91 GOLES EN 1 AÑO", "tema_visual": "lone number 10 footballer silhouette standing in a glowing golden Camp Nou style stadium at night, epic sports documentary lighting"},
+              {"id": "leicester_16", "protagonista": "Leicester City 2016", "contexto": "Ganó la Premier League con cuota 5000 a 1 teniendo apenas un 42% de posesión media y gastando diez veces menos que el Big Six inglés.", "hook": "CUOTA 5000 A 1", "tema_visual": "underdog blue football jersey hanging in a dramatic locker room spotlight, trophy reflection, cinematic sports photography"},
+              {"id": "madrid_22", "protagonista": "Real Madrid 2022", "contexto": "Remontó eliminatorias seguidas ante PSG, Chelsea y Manchester City cuando las estadísticas le daban solo un 1% de probabilidad en el minuto 89.", "hook": "1% PROBABILIDAD", "tema_visual": "packed Santiago Bernabeu style white stadium at night with dramatic storm clouds and golden floodlights, epic comeback atmosphere"},
+              {"id": "brasil_1_7", "protagonista": "Mineirazo 1-7", "contexto": "Alemania anotó 4 goles en 6 minutos a Brasil en las semifinales del Mundial 2014 en Belo Horizonte, destruyendo el esquema defensivo local.", "hook": "4 GOLES EN 6 MIN", "tema_visual": "yellow football lying alone on wet green turf in a silent massive Brazilian stadium at night, moody cinematic lighting"},
+              {"id": "chelsea_15", "protagonista": "Chelsea 2004-05", "contexto": "El Chelsea de Mourinho encajó solo 15 goles en 38 jornadas de Premier League, logrando 25 porterías a cero y sumando 95 puntos.", "hook": "SOLO 15 GOLES", "tema_visual": "armored steel goalkeeper gloves resting on a goal line under dramatic blue stadium lights, dark moody sports art"},
+              {"id": "lewandowski_5", "protagonista": "Lewandowski 9 Minutos", "contexto": "Entró desde el banquillo tras el descanso y marcó 5 goles en 8 minutos y 59 segundos tocando el balón solo 9 veces ante el Wolfsburgo.", "hook": "5 GOLES EN 9 MIN", "tema_visual": "burning football flying into top corner of net in slow motion, sparks and stadium floodlights, hyperrealistic sports art"},
+              {"id": "grecia_04", "protagonista": "Grecia Euro 2004", "contexto": "Ganó la Eurocopa sin encajar un solo gol en cuartos, semifinales ni en la final contra la Portugal de Figo y Cristiano Ronaldo.", "hook": "0 GOLES EN CONTRA", "tema_visual": "ancient Greek marble helmet merged with modern football stadium lights at night, epic underdog victory aesthetic"},
+              {"id": "steaua_86", "protagonista": "Duckadam 1986", "contexto": "El portero del Steaua de Bucarest paró los 4 penaltis de la tanda final de Copa de Europa al FC Barcelona en Sevilla.", "hook": "4 PENALTIS PARADOS", "tema_visual": "vintage 1980s goalkeeper diving in dramatic spotlight inside a packed night stadium, classic European Cup atmosphere"},
+              {"id": "depor_4_0", "protagonista": "Deportivo Riazor 2004", "contexto": "Tras perder 4-1 en San Siro ante el Milan campeón de Europa, el Deportivo remontó con un histórico 4-0 en Riazor.", "hook": "DE 4-1 A 4-0", "tema_visual": "coastal stadium at night with ocean mist and electric blue floodlights, dramatic giant-killing football atmosphere"},
+              {"id": "ceni_131", "protagonista": "Rogério Ceni", "contexto": "El portero brasileño que marcó 131 goles oficiales entre faltas directas y penaltis, superando a miles de delanteros profesionales.", "hook": "131 GOLES PORTERO", "tema_visual": "goalkeeper stepping up to take a free kick outside the penalty box at night, dramatic stadium floodlights"},
+              {"id": "dinamarca_92", "protagonista": "Dinamarca 1992", "contexto": "No se clasificó para la Eurocopa, fue invitada 10 días antes por la exclusión de Yugoslavia y acabó ganando 2-0 la final a Alemania.", "hook": "10 DÍAS DE AVISO", "tema_visual": "red and white football scarf draped over a stadium seat under glowing night floodlights, nostalgic 90s sports film look"},
+              {"id": "arsenal_49", "protagonista": "Arsenal Invencible", "contexto": "Completó toda la Premier League 2003-04 invicto y encadenó 49 partidos seguidos sin derrota en la liga más física del mundo.", "hook": "49 SIN PERDER", "tema_visual": "golden Premier League style trophy silhouette inside a foggy Highbury stadium tunnel, dramatic rim lighting"},
+              {"id": "forest_79", "protagonista": "Nottingham Forest", "contexto": "Brian Clough ascendió al club de Segunda División y ganó dos Copas de Europa consecutivas en 1979 y 1980 antes de tener más Champions que ligas.", "hook": "2 CHAMPIONS SEGUIDAS", "tema_visual": "vintage European football pitch in fog under classic stadium floodlights, timeless documentary style"},
+              {"id": "milan_58", "protagonista": "AC Milan de Sacchi", "contexto": "Encadenó 58 partidos seguidos de Serie A sin perder entre 1991 y 1993 revolucionando la presión alta y el fuera de juego.", "hook": "58 SIN PERDER", "tema_visual": "tactical red and black defensive line formation glowing on a dark wet football pitch at night, cinematic lighting"},
+              {"id": "cr7_17", "protagonista": "Cristiano 2013-14", "contexto": "Anotó 17 goles en una sola edición de la Champions League en apenas 11 partidos, récord absoluto de la competición.", "hook": "17 GOLES EN 11 PARTIDOS", "tema_visual": "number 7 silhouette leaping high for a header under blinding Champions League stadium lights, epic sports art"},
+              {"id": "tactica_posesion", "protagonista": "La Trampa del 70% Posesión", "contexto": "Por qué tener más del 70% de balón sin profundidad horizontal aumenta un 40% el riesgo de perder al contragolpe en el fútbol moderno.", "hook": "POSESIÓN ENGAÑOSA", "tema_visual": "futuristic glowing tactical heatmap on a dark football pitch showing counter-attack arrows, sleek sports analytics"},
+              {"id": "tactica_linea_alta", "protagonista": "El Suicidio de la Línea Alta", "contexto": "Adelantar la defensa a 50 metros sin presión sobre el pasador deja 35 metros libres a la espalda de los centrales.", "hook": "DEFENSA A 50 METROS", "tema_visual": "aerial view of a football pitch at night with glowing neon offside trap lines and tactical vectors, 8k"},
+              {"id": "tactica_min70", "protagonista": "El Colapso del Minuto 70", "contexto": "Cómo retrasar los cambios hasta el minuto 75 desploma la intensidad de presión tras pérdida y decide el 45% de los goles finales.", "hook": "MINUTO 70 CRÍTICO", "tema_visual": "dramatic stadium digital clock glowing 70:00 in red under rain at night, cinematic sports tension"}
+          ]
 
-          raw_script = os.environ.get('SCRIPT_RAW', '').strip() or str(payload.get('script_text') or '').strip()
-          script_text = clean(raw_script)[:4900] or 'Déjame tu opinión en los comentarios.'
-          script_audio = sanitize_tts(script_text)
+          noticias = obtener_noticias_reales()
+          candidatos_hist = [h for h in HISTORIAS_PROFUNDO if h['id'] not in usados]
+          if not candidatos_hist:
+              candidatos_hist = HISTORIAS_PROFUNDO
 
-          busqueda_full = os.environ.get('BUSQUEDA_RAW', '').strip() or str(payload.get('busqueda_pexels') or '').strip()
-          parts = busqueda_full.split('||')
-          pexels_only = parts[0].strip() if len(parts) > 0 else ''
-          hook_complementario = parts[1].strip() if len(parts) > 1 and parts[1].strip() else 'DATO OFICIAL'
-          meta_raw = parts[2].strip().split('|') if len(parts) > 2 and parts[2].strip() else []
+          # Para Shorts: 55% Noticias reales del día (máximo alcance) / 45% Historias épicas
+          # Para Documental Largo: 100% Historias profundas o análisis tácticos de gran calado
+          if modo == 'short' and noticias and random.random() < 0.55:
+              elegido = noticias[0]
+          else:
+              h = random.choice(candidatos_hist)
+              elegido = {
+                  'id': h['id'],
+                  'tipo': 'documental',
+                  'protagonista': h['protagonista'],
+                  'contexto': h['contexto'],
+                  'hook': h['hook'],
+                  'tema_visual': h['tema_visual']
+              }
 
-          op_a = meta_raw[0].strip() if len(meta_raw) > 0 and meta_raw[0].strip() else 'MÉRITO HISTÓRICO'
-          op_b = meta_raw[1].strip() if len(meta_raw) > 1 and meta_raw[1].strip() else 'FLOR DE UN DÍA'
-          cat_tema = meta_raw[2].strip() if len(meta_raw) > 2 and meta_raw[2].strip() else 'epica'
+          print(f"📌 Tema elegido [{elegido['tipo']}]: {elegido['protagonista']}")
 
-          open('pexels_queries.txt','w',encoding='utf-8').write(pexels_only)
-          open('hook_header.txt','w',encoding='utf-8').write(hook_complementario)
-          open('poll_options.json','w',encoding='utf-8').write(json.dumps({'opA': op_a, 'opB': op_b, 'cat': cat_tema}, ensure_ascii=False))
-          open('titulo.txt','w',encoding='utf-8').write(titulo)
-          open('descripcion.txt','w',encoding='utf-8').write(descripcion)
-          open('script.txt','w',encoding='utf-8').write(script_text)
-          open('script_audio.txt','w',encoding='utf-8').write(script_audio)
-          open('titulo_corto.txt','w',encoding='utf-8').write(titulo[:55])
-          open('equipo.txt','w',encoding='utf-8').write(equipo)
-          print(f"✅ Textos listos: {titulo} | Encuesta: {op_a} vs {op_b}")
-          PYTHON_EXTRAER
+          # 5. Llamada inteligente a Groq con rotación de claves y modelos
+          keys = [k.strip() for k in [os.environ.get('GROQ_API_KEY_1', ''), os.environ.get('GROQ_API_KEY_2', '')] if k.strip().startswith('gsk_')]
 
-          python3 /tmp/extraer.py
-          echo "titulo_corto=$(python3 -c "print(open('titulo_corto.txt',encoding='utf-8').read().strip())" 2>/dev/null || echo "Box to Box FC")" >> $GITHUB_OUTPUT
+          def llamar_groq(prompt, max_tok=2500):
+              modelos = ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+              for key in keys:
+                  for mod in modelos:
+                      try:
+                          res = requests.post(
+                              "https://api.groq.com/openai/v1/chat/completions",
+                              headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+                              json={
+                                  "model": mod,
+                                  "messages": [{"role": "user", "content": prompt}],
+                                  "temperature": 0.72,
+                                  "max_tokens": max_tok
+                              },
+                              timeout=45
+                          )
+                          if res.status_code == 200:
+                              txt = res.json()['choices'][0]['message']['content']
+                              txt = re.sub(r'<think>[\s\S]*?</think>', '', txt, flags=re.I).strip()
+                              if len(txt) > 150:
+                                  print(f"✅ Guion generado con {mod}")
+                                  return txt
+                      except Exception as e:
+                          print(f"⚠️ Fallo {mod}: {e}")
+                          continue
+              return None
 
-      - name: "🎙️🎥 Voz Natural (25-30s) + Pexels 100% Fútbol Contextual"
-        id: audio_bg_gen
+          def extract_tag(raw, tag):
+              m = re.search(rf'\[{tag}\]([\s\S]*?)(?=\[[A-Z0-9_]+\]|$)', raw, flags=re.I)
+              return m.group(1).strip() if m else ""
+
+          if modo == 'short':
+              prompt = f"""Eres el guionista jefe de un canal viral de YouTube Shorts de fútbol estilo documental cinematográfico (como Copa90 o Tifo Football).
+TEMA: {elegido['contexto']}
+
+REGLAS ESTRICTAS DE RETENCIÓN:
+1. Escribe un guion de entre 105 y 130 palabras (duración ideal de 33 a 40 segundos).
+2. Segundo 0.0: Empieza con una frase explosiva que rompa el scroll (nunca digas "Hola", "Hoy vamos a ver" ni introducciones vacías).
+3. Cada frase debe aportar un dato nuevo, un giro táctico o una consecuencia dramática para mantener la retención por encima del 95%.
+4. Termina con una pregunta directa y polémica que divida opiniones en comentarios (sin decir "vota A o B").
+5. Genera también 4 prompts visuales en INGLÉS para crear imágenes cinematográficas de estadio/fútbol (sin nombres de marcas registradas, estilo fotografía deportiva dramática 8k).
+
+FORMATO DE SALIDA OBLIGATORIO:
+[TITULO]
+Titular magnético de máximo 55 caracteres + 1 emoji
+[DATO_1]
+Cifra corta en MAYÚSCULAS (ej: 91 GOLES)
+[DATO_2]
+Segunda cifra o dato corto en MAYÚSCULAS (ej: 66 MIN/GOL)
+[DESCRIPCION]
+Pregunta de debate corta + #Futbol #Shorts #BoxToBoxFC
+[VISUAL_1]
+Prompt en inglés escena 1 (hook dramático)
+[VISUAL_2]
+Prompt en inglés escena 2 (acción en el césped/estadio)
+[VISUAL_3]
+Prompt en inglés escena 3 (dato/táctica)
+[VISUAL_4]
+Prompt en inglés escena 4 (clímax final)
+[GUION]
+Texto completo del locutor en español natural, directo y con ritmo.
+[FIN]"""
+          else:
+              prompt = f"""Eres el director y guionista de documentales deportivos de YouTube (estilo Movistar+ / Tifo Football / Copa90).
+TEMA CENTRAL: {elegido['protagonista']} — {elegido['contexto']}
+
+OBJETIVO: Escribir un mini-documental completo de entre 650 y 780 palabras (duración 4:15 a 4:50 minutos) estructurado en 5 capítulos claros para maximizar el tiempo de visualización (Watch Time).
+
+REGLAS:
+1. Lenguaje narrativo atrapante, riguroso, con datos reales, contexto táctico y tensión dramática.
+2. Cada capítulo debe tener entre 125 y 155 palabras.
+3. Incluye un título de Alto CTR para YouTube y un texto de 3 palabras en MAYÚSCULAS para la miniatura.
+
+FORMATO DE SALIDA OBLIGATORIO:
+[TITULO]
+Título de documental de Alto CTR (máximo 65 caracteres)
+[MINIATURA_TEXTO]
+3 PALABRAS EN MAYÚSCULAS PARA LA PORTADA (ej: EL MAYOR MILAGRO)
+[DESCRIPCION]
+Resumen atrapante de 3 líneas sobre el reportaje + #Futbol #Documental #ChampionsLeague
+[CAP1_TITULO]
+Título corto Capítulo 1
+[CAP1_TEXTO]
+Narración Capítulo 1 (130-150 palabras)
+[CAP1_VISUAL]
+Prompt en inglés de fotografía deportiva cinematográfica para el Capítulo 1
+[CAP2_TITULO]
+Título corto Capítulo 2
+[CAP2_TEXTO]
+Narración Capítulo 2 (130-150 palabras)
+[CAP2_VISUAL]
+Prompt en inglés de fotografía deportiva cinematográfica para el Capítulo 2
+[CAP3_TITULO]
+Título corto Capítulo 3
+[CAP3_TEXTO]
+Narración Capítulo 3 (130-150 palabras)
+[CAP3_VISUAL]
+Prompt en inglés de fotografía deportiva cinematográfica para el Capítulo 3
+[CAP4_TITULO]
+Título corto Capítulo 4
+[CAP4_TEXTO]
+Narración Capítulo 4 (130-150 palabras)
+[CAP4_VISUAL]
+Prompt en inglés de fotografía deportiva cinematográfica para el Capítulo 4
+[CAP5_TITULO]
+Título corto Capítulo 5
+[CAP5_TEXTO]
+Narración Capítulo 5 (130-150 palabras, cierre épico y pregunta final)
+[CAP5_VISUAL]
+Prompt en inglés de fotografía deportiva cinematográfica para el Capítulo 5
+[FIN]"""
+
+          raw_ai = llamar_groq(prompt, max_tok=2800 if modo == 'largo' else 1400)
+
+          # Fallback de seguridad si Groq falla
+          if not raw_ai:
+              print("⚠️ Activando generador editorial de respaldo...")
+              if modo == 'short':
+                  raw_ai = f"""[TITULO]
+{elegido['protagonista']}: El dato que nadie explica 🚨
+[DATO_1]
+{elegido['hook']}
+[DATO_2]
+RÉCORD OFICIAL
+[DESCRIPCION]
+¿Crees que volveremos a ver algo así en el fútbol actual? 👇 #Futbol #Shorts #BoxToBoxFC
+[VISUAL_1]
+{elegido['tema_visual']}
+[VISUAL_2]
+dramatic football stadium pitch at night with glowing floodlights and rain, cinematic 8k
+[VISUAL_3]
+futuristic tactical football analysis hologram over green turf at night, 8k
+[VISUAL_4]
+packed European football stadium crowd celebrating under night lights, photorealistic
+[GUION]
+{elegido['contexto']} Cuando analizas los números reales detrás de aquella hazaña, entiendes por qué ningún entrenador actual se atreve a replicar ese planteamiento en la élite. La presión física del calendario moderno y el miedo a perder han cambiado por completo las reglas del juego. Sin embargo, los datos demuestran que la valentía táctica sigue siendo la única arma capaz de romper cualquier pronóstico. ¿Tú qué opinas, volveremos a ver algo parecido esta temporada o es historia irrepetible? Te leo abajo.
+[FIN]"""
+              else:
+                  c_base = elegido['contexto']
+                  raw_ai = f"""[TITULO]
+{elegido['protagonista']}: La historia que cambió el fútbol
+[MINIATURA_TEXTO]
+HISTORIA PURA
+[DESCRIPCION]
+Reportaje completo sobre {elegido['protagonista']} y las claves tácticas que nadie te contó. #Futbol #Documental
+[CAP1_TITULO]
+El día que todo cambió
+[CAP1_TEXTO]
+{c_base} Aquella noche nadie en el estadio podía imaginar que estaban presenciando un punto de inflexión absoluto en la historia del fútbol moderno. Las cámaras apuntaban a las estrellas habituales, pero el verdadero terremoto se estaba gestando en la pizarra táctica y en la mentalidad de un vestuario que decidió desafiar toda lógica estadística. Durante los primeros minutos, el guion parecía favorecer al gigante de siempre, con una circulación de balón aparentemente controlada y una grada que empujaba sin descanso. Pero debajo de la superficie, los espacios empezaban a abrirse exactamente donde el cuerpo técnico había detectado la grieta.
+[CAP1_VISUAL]
+{elegido['tema_visual']}
+[CAP2_TITULO]
+El plan invisible desde el banquillo
+[CAP2_TEXTO]
+Para entender cómo se gestó esta gesta hay que rebobinar varias semanas antes del pitido inicial. Mientras los medios analizaban el presupuesto y los nombres propios, el análisis de vídeo revelaba un patrón repetitivo en las transiciones defensivas del rival. Cada vez que los laterales superaban la línea divisoria, quedaba un pasillo de treinta metros sin cobertura entre el central y el pivote. El plan no consistía en dominar la posesión, sino en atraer la presión para golpear en menos de seis segundos tras cada recuperación en campo propio.
+[CAP2_VISUAL]
+football coach tactical board glowing in dark locker room, dramatic sports documentary lighting
+[CAP3_TITULO]
+Los minutos de máxima tensión
+[CAP3_TEXTO]
+Cuando llegó el momento decisivo del encuentro, la ejecución fue quirúrgica. No hubo espacio para la duda ni para las especulaciones conservadoras. Cada recuperación se convertía en una flecha vertical hacia el área contraria, desbordando por completo las marcas individuales. Los aficionados rivales pasaron de la euforia al silencio absoluto en cuestión de instantes, viendo cómo su equipo era incapaz de frenar una avalancha que combinaba precisión milimétrica y un despliegue físico descomunal en cada duelo dividido.
+[CAP3_VISUAL]
+dramatic football stadium under torrential rain and bright floodlights at night, cinematic 8k
+[CAP4_TITULO]
+Lo que dicen los datos avanzados
+[CAP4_TEXTO]
+Si cruzamos las métricas avanzadas de aquel rendimiento con los estándares de las grandes ligas europeas actuales, la magnitud de lo ocurrido se multiplica. La eficacia frente a portería superó en más de un cuarenta por ciento la media esperada por ocasión generada, mientras que la distancia recorrida en sprints de alta intensidad rompió todos los registros de la temporada. No fue fruto del azar ni de una jugada aislada, sino la demostración matemática de que una estructura colectiva bien sincronizada puede anular cualquier diferencia individual.
+[CAP4_VISUAL]
+futuristic glowing football pitch heatmap and passing network at night, sleek sports documentary
+[CAP5_TITULO]
+Un legado imposible de borrar
+[CAP5_TEXTO]
+Con el paso de los años, aquel episodio se ha convertido en material de estudio obligatorio en las escuelas de entrenadores de todo el continente. Muchos han intentado copiar la fórmula, pero muy pocos han logrado reunir el coraje y la disciplina necesarias para sostenerla bajo la máxima presión competitiva. El fútbol sigue evolucionando hacia sistemas cada vez más robóticos, pero noches como aquella nos recuerdan por qué este deporte sigue siendo impredecible. ¿Crees que volveremos a ver una hazaña así en el fútbol actual? Déjame tu análisis en los comentarios.
+[CAP5_VISUAL]
+golden stadium floodlights shining over an empty legendary football pitch at dawn, epic cinematic finale
+[FIN]"""
+
+          # 6. Empaquetar proyecto_editorial.json
+          proyecto = {
+              "modo": modo,
+              "id_tema": elegido['id'],
+              "protagonista": elegido['protagonista'],
+              "titulo": extract_tag(raw_ai, "TITULO")[:90] or f"{elegido['protagonista']} 🚨",
+              "descripcion": extract_tag(raw_ai, "DESCRIPCION")[:4500] or "#Futbol #BoxToBoxFC",
+              "miniatura_texto": extract_tag(raw_ai, "MINIATURA_TEXTO")[:26] or elegido['hook'],
+              "dato_1": extract_tag(raw_ai, "DATO_1")[:20] or elegido['hook'],
+              "dato_2": extract_tag(raw_ai, "DATO_2")[:20] or "DATO OFICIAL",
+              "capitulos": []
+          }
+
+          if modo == 'short':
+              guion_s = extract_tag(raw_ai, "GUION")
+              vis = [
+                  extract_tag(raw_ai, f"VISUAL_{i}") or elegido['tema_visual']
+                  for i in range(1, 5)
+              ]
+              proyecto["capitulos"] = [{
+                  "titulo": elegido['protagonista'],
+                  "texto": guion_s,
+                  "visuales": vis
+              }]
+          else:
+              for i in range(1, 6):
+                  c_tit = extract_tag(raw_ai, f"CAP{i}_TITULO") or f"Parte {i}"
+                  c_txt = extract_tag(raw_ai, f"CAP{i}_TEXTO")
+                  c_vis = extract_tag(raw_ai, f"CAP{i}_VISUAL") or elegido['tema_visual']
+                  if c_txt:
+                      proyecto["capitulos"].append({
+                          "titulo": c_tit,
+                          "texto": c_txt,
+                          "visuales": [
+                              c_vis,
+                              f"{c_vis}, wide stadium angle, dramatic night floodlights, photorealistic 8k"
+                          ]
+                      })
+
+          json.dump(proyecto, open("proyecto_editorial.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          print(f"✅ Proyecto guardado: '{proyecto['titulo']}' ({len(proyecto['capitulos'])} bloque/s)")
+          PYTHON_CEREBRO
+
+          python3 /tmp/cerebro.py
+
+      - name: "🎙️🎨 Motor Audiovisual IA (Voz Neural + Arte Pollinations Flux + Pexels Estadio)"
         timeout-minutes: 30
         env:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
         run: |
-          AUDIO_OK=false
-          edge-tts --voice "es-ES-AlvaroNeural" --rate="+15%" --pitch="-1Hz" --volume="+10%" --file script_audio.txt --write-media audio_raw.mp3 2>/dev/null || true
-          if [ "$(stat -c%s audio_raw.mp3 2>/dev/null || echo 0)" -gt 5000 ]; then AUDIO_OK=true; fi
-          if [ "$AUDIO_OK" = "false" ]; then python3 -c "from gtts import gTTS; gTTS(text=open('script_audio.txt',encoding='utf-8').read(), lang='es').save('audio_raw.mp3')" 2>/dev/null || true; fi
-
-          # Quitamos solo el silencio inicial (0.0s) respetando las pausas dramáticas del locutor
-          ffmpeg -y -i audio_raw.mp3 -af "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB" -acodec pcm_s16le -ar 44100 -ac 1 voice_only.wav 2>/dev/null || \
-          ffmpeg -y -i audio_raw.mp3 -acodec pcm_s16le -ar 44100 -ac 1 voice_only.wav 2>/dev/null
-          if [ ! -s "voice_only.wav" ]; then exit 1; fi
-
-          DURACION=$(ffprobe -v quiet -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 voice_only.wav 2>/dev/null || echo "26")
-          DURACION_FINAL=$(python3 -c "print(f'{max(14,min(55,float(\"$DURACION\"))):.2f}')")
-          echo "$DURACION_FINAL" > dur.txt
-          echo "video_duration=${DURACION_FINAL}" >> $GITHUB_OUTPUT
-
-          cat << 'PYTHON_PEXELS' > /tmp/gen_pexels.py
-          import os, sys, json, random, requests, urllib.parse
+          cat << 'PYTHON_MEDIA' > /tmp/media_engine.py
+          import os, sys, re, json, math, random, urllib.parse, requests, subprocess
           sys.stdout.reconfigure(encoding='utf-8')
 
-          used_video_ids = set()
-          if os.path.exists('ultimos_pexels_ids.txt'):
+          proy = json.load(open("proyecto_editorial.json", "r", encoding="utf-8"))
+          modo = proy["modo"]
+          W, H = (1080, 1920) if modo == "short" else (1920, 1080)
+          orientation = "portrait" if modo == "short" else "landscape"
+
+          def sanitize_tts(t):
+              t = re.sub(r'\[[^\]]+\]', '', t)
+              return re.sub(r'[^\w\s\.,;:\?!¡¿áéíóúÁÉÍÓÚñÑüÜ\%\-]', '', t).strip()
+
+          # 1. Generar locución neural por capítulo para calcular tiempos exactos
+          capitulos_audio = []
+          tiempo_acum = 0.0
+
+          for idx, cap in enumerate(proy["capitulos"]):
+              txt_clean = sanitize_tts(cap["texto"])
+              txt_file = f"cap_{idx}.txt"
+              mp3_file = f"cap_{idx}.mp3"
+              wav_file = f"cap_{idx}.wav"
+              open(txt_file, "w", encoding="utf-8").write(txt_clean)
+
+              rate = "+14%" if modo == "short" else "+6%"
+              os.system(f'edge-tts --voice "es-ES-AlvaroNeural" --rate="{rate}" --pitch="-1Hz" --file {txt_file} --write-media {mp3_file} 2>/dev/null || true')
+              if not os.path.exists(mp3_file) or os.path.getsize(mp3_file) < 3000:
+                  from gtts import gTTS
+                  gTTS(text=txt_clean, lang='es').save(mp3_file)
+
+              os.system(f'ffmpeg -y -i {mp3_file} -af "silenceremove=start_periods=1:start_duration=0.02:start_threshold=-45dB" -acodec pcm_s16le -ar 44100 -ac 1 {wav_file} 2>/dev/null')
+              dur_cap = float(subprocess.check_output(f'ffprobe -v quiet -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 {wav_file}', shell=True).decode().strip() or "10.0")
+
+              capitulos_audio.append({
+                  "idx": idx,
+                  "titulo": cap["titulo"],
+                  "wav": wav_file,
+                  "start": round(tiempo_acum, 2),
+                  "end": round(tiempo_acum + dur_cap, 2),
+                  "dur": round(dur_cap, 2),
+                  "visuales": cap["visuales"]
+              })
+              tiempo_acum += dur_cap
+
+          # Unir todos los WAV en una pista maestra voice_master.wav
+          with open("wav_list.txt", "w") as f:
+              for c in capitulos_audio:
+                  f.write(f"file '{c['wav']}'\n")
+          os.system("ffmpeg -y -f concat -safe 0 -i wav_list.txt -c copy voice_master.wav 2>/dev/null")
+          total_dur = round(tiempo_acum, 2)
+          print(f"🎙️ Locución maestra lista: {total_dur}s ({modo.upper()})")
+
+          # 2. Descargar clips de respaldo 100% ESTADIO NOCTURNO de Pexels (cero niños/parking)
+          pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
+          used_ids = set(open("ultimos_pexels_ids.txt").read().splitlines()) if os.path.exists("ultimos_pexels_ids.txt") else set()
+          new_ids = []
+          pexels_clips = []
+
+          banned_terms = [
+              'kid', 'kids', 'child', 'boy', 'girl', 'woman', 'female', 'youth', 'cone', 'drill',
+              'indoor', 'gym', 'parking', 'street', 'beach', 'freestyle', 'juggling', 'basketball',
+              'hockey', 'rugby', 'nfl', 'baseball', 'tennis', 'golf', 'office', 'bar', 'party'
+          ]
+
+          def fetch_stadium_pexels(max_needed=6):
+              if not pexels_key:
+                  return
+              queries = ["soccer stadium night floodlights", "football stadium crowd night", "soccer goal net stadium", "football stadium aerial night"]
+              random.shuffle(queries)
+              for q in queries:
+                  if len(pexels_clips) >= max_needed:
+                      break
+                  try:
+                      url = f"https://api.pexels.com/videos/search?query={urllib.parse.quote(q)}&orientation={orientation}&per_page=25&page={random.choice([1,2])}"
+                      res = requests.get(url, headers={"Authorization": pexels_key}, timeout=12).json()
+                      for v in res.get("videos", []):
+                          vid = str(v.get("id", ""))
+                          slug = str(v.get("url", "")).lower()
+                          if not vid or vid in used_ids or v.get("duration", 0) < 4:
+                              continue
+                          if any(b in slug for b in banned_terms):
+                              continue
+                          if not any(ok in slug for ok in ["stadium", "soccer", "football", "pitch", "goal"]):
+                              continue
+                          link = next((f["link"] for f in v.get("video_files", []) if 720 <= f.get("width", 0) <= 1920 and f.get("link")), None)
+                          if link:
+                              raw_p = f"px_raw_{len(pexels_clips)}.mp4"
+                              norm_p = f"px_norm_{len(pexels_clips)}.mp4"
+                              open(raw_p, "wb").write(requests.get(link, timeout=30).content)
+                              os.system(f'ffmpeg -y -ss 0.5 -i {raw_p} -t 4.5 -vf "scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps=30,eq=contrast=1.15:saturation=1.12:brightness=-0.10" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p -an {norm_p} 2>/dev/null')
+                              if os.path.exists(norm_p) and os.path.getsize(norm_p) > 10000:
+                                  pexels_clips.append(norm_p)
+                                  used_ids.add(vid)
+                                  new_ids.append(vid)
+                                  print(f"   🏟️ Clip Estadio Pexels #{len(pexels_clips)} verificado.")
+                                  break
+                  except Exception:
+                      continue
+
+          fetch_stadium_pexels(max_needed=5 if modo == "short" else 7)
+          open("nuevos_pexels_ids.txt", "w").write("\n".join(new_ids))
+
+          # 3. Generar Arte Cinematográfico IA Gratis (Pollinations Flux) + Movimiento Ken Burns
+          def generar_escena_ia(prompt_en, idx, dur_clip=4.5):
+              img_file = f"ai_img_{idx}.jpg"
+              vid_file = f"ai_clip_{idx}.mp4"
+              seed = random.randint(1000, 999999)
+              encoded = urllib.parse.quote(f"{prompt_en}, dramatic sports broadcast photography, moody lighting, no text, no watermark")
+              urls = [
+                  f"https://image.pollinations.ai/prompt/{encoded}?width={W}&height={H}&model=flux&nologo=true&seed={seed}",
+                  f"https://image.pollinations.ai/prompt/{encoded}?width={W}&height={H}&model=turbo&nologo=true&seed={seed}"
+              ]
+              for u in urls:
+                  try:
+                      r = requests.get(u, timeout=28)
+                      if r.status_code == 200 and len(r.content) > 15000:
+                          open(img_file, "wb").write(r.content)
+                          frames = int(dur_clip * 30)
+                          # Movimiento suave Ken Burns (zoom in cinematográfico)
+                          scale_w, scale_h = int(W * 1.18), int(H * 1.18)
+                          zp = f"scale={scale_w}:{scale_h},zoompan=z='min(zoom+0.0009,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps=30,eq=contrast=1.12:saturation=1.10:brightness=-0.06"
+                          os.system(f'ffmpeg -y -i {img_file} -vf "{zp}" -c:v libx264 -preset fast -crf 21 -pix_fmt yuv420p {vid_file} 2>/dev/null')
+                          if os.path.exists(vid_file) and os.path.getsize(vid_file) > 15000:
+                              print(f"   🎨 Escena IA #{idx+1} renderizada con movimiento.")
+                              return vid_file
+                  except Exception:
+                      continue
+              return None
+
+          # Generar Miniatura de Alto CTR (1280x720) si es vídeo largo
+          if modo == "largo":
+              thumb_prompt = urllib.parse.quote(f"{proy['capitulos'][0]['visuales'][0]}, dramatic sports documentary thumbnail background, intense contrast, no text")
               try:
-                  for line in open('ultimos_pexels_ids.txt', 'r', encoding='utf-8'):
-                      if line.strip():
-                          used_video_ids.add(str(line.strip()))
+                  rt = requests.get(f"https://image.pollinations.ai/prompt/{thumb_prompt}?width=1280&height=720&model=flux&nologo=true&seed={random.randint(1,99999)}", timeout=28)
+                  if rt.status_code == 200 and len(rt.content) > 15000:
+                      open("thumb_bg.jpg", "wb").write(rt.content)
               except Exception:
                   pass
 
-          queries_raw = open('pexels_queries.txt', 'r', encoding='utf-8').read().strip() if os.path.exists('pexels_queries.txt') else ''
-          queries = [q.strip() for q in queries_raw.split(',') if q.strip()]
+          # Ensamblar línea de tiempo visual mezclando Arte IA + Estadios Pexels
+          todos_prompts = [v for c in capitulos_audio for v in c["visuales"]]
+          clips_finales = []
+          px_idx = 0
 
-          safe_action_pool = [
-              "soccer stadium night", "football stadium crowd", "soccer match stadium",
-              "football fans cheering stadium", "soccer goal net stadium", "soccer pitch floodlights",
-              "soccer corner kick", "football stadium aerial", "soccer goalkeeper stadium",
-              "soccer penalty kick stadium", "ultras football fans", "soccer ball stadium grass",
-              "football referee stadium", "soccer players tunnel", "football stadium lights"
-          ]
-          random.shuffle(safe_action_pool)
-          for b in safe_action_pool:
-              if b not in queries:
-                  queries.append(b)
+          for i, prm in enumerate(todos_prompts):
+              clip_ia = generar_escena_ia(prm, i, dur_clip=4.5)
+              if clip_ia:
+                  clips_finales.append(clip_ia)
+              # Intercalar plano aéreo/nocturno de estadio real cada 2 escenas IA
+              if pexels_clips and (i % 2 == 1 or not clip_ia):
+                  clips_finales.append(pexels_clips[px_idx % len(pexels_clips)])
+                  px_idx += 1
 
-          must_have_slug = ['soccer', 'football', 'stadium', 'goal-net', 'penalty', 'goalkeeper', 'pitch']
+          if not clips_finales:
+              os.system(f'ffmpeg -y -f lavfi -i "color=c=#0A0E17:s={W}x{H}:d=10:r=30" -c:v libx264 -preset ultrafast fallback_bg.mp4 2>/dev/null')
+              clips_finales = ["fallback_bg.mp4"]
 
-          banned_url_terms = [
-              'basketball', 'hoop', 'court', 'nba', 'dunk', 'netball',
-              'hockey', 'ice', 'skate', 'puck', 'helmet', 'locker',
-              'american-football', 'nfl', 'rugby', 'touchdown', 'quarterback',
-              'baseball', 'bat', 'tennis', 'golf', 'volleyball', 'badminton',
-              'cone', 'cones', 'drill', 'medal', 'medals', 'ceremony',
-              'girl', 'girls', 'woman', 'women', 'female', 'kid', 'kids', 'child', 'children', 'boy', 'boys', 'youth',
-              'indoor', 'tent', 'gym', 'workout', 'fitness', 'yoga', 'dance',
-              'beach', 'street', 'park', 'backyard', 'freestyle', 'juggling',
-              'card', 'christmas', 'gift', 'present', 'beer', 'drink', 'wine', 'bar',
-              'restaurant', 'table', 'party', 'office', 'business', 'dog', 'cat', 'couple'
-          ]
+          with open("video_concat.txt", "w") as f:
+              for c in clips_finales:
+                  f.write(f"file '{c}'\n")
+          os.system("ffmpeg -y -f concat -safe 0 -i video_concat.txt -c copy visual_bed.mp4 2>/dev/null")
 
-          pexels_key = os.environ.get('PEXELS_API_KEY', '').strip()
-          downloaded_clips = []
-          newly_used_ids = []
+          json.dump({"modo": modo, "W": W, "H": H, "total_dur": total_dur, "capitulos": capitulos_audio}, open("timeline_master.json", "w", encoding="utf-8"), ensure_ascii=False)
+          PYTHON_MEDIA
 
-          def es_video_valido(v, strict=True):
-              vid = str(v.get('id', ''))
-              if not vid or vid in used_video_ids:
-                  return False
-              url_slug = str(v.get('url', '')).lower()
-              for term in banned_url_terms:
-                  if term in url_slug:
-                      return False
-              if strict and not any(ok in url_slug for ok in must_have_slug):
-                  return False
-              if v.get('duration', 0) < 3:
-                  return False
-              return True
+          python3 /tmp/media_engine.py
 
-          def descargar_video_pexels(query, idx):
-              if not pexels_key:
-                  return False
-              try:
-                  paginas = [1, 2, 3, 4]
-                  random.shuffle(paginas)
-                  candidatos = []
-
-                  for pag in paginas:
-                      url = f"https://api.pexels.com/videos/search?query={urllib.parse.quote(query)}&orientation=portrait&per_page=30&page={pag}"
-                      res = requests.get(url, headers={'Authorization': pexels_key}, timeout=15).json()
-                      candidatos = [v for v in res.get('videos', []) if es_video_valido(v, strict=True)]
-                      if candidatos:
-                          break
-
-                  if not candidatos:
-                      url_any = f"https://api.pexels.com/videos/search?query={urllib.parse.quote(query)}&per_page=30&page={random.choice([1,2])}"
-                      res_any = requests.get(url_any, headers={'Authorization': pexels_key}, timeout=15).json()
-                      candidatos = [v for v in res_any.get('videos', []) if es_video_valido(v, strict=True)]
-
-                  if candidatos:
-                      random.shuffle(candidatos)
-                      video_info = candidatos[0]
-                      vid_str = str(video_info.get('id'))
-                      used_video_ids.add(vid_str)
-                      newly_used_ids.append(vid_str)
-
-                      best_link = None
-                      for f in sorted(video_info.get('video_files', []), key=lambda x: (x.get('width',0)*x.get('height',0)), reverse=True):
-                          if 540 <= f.get('width', 0) <= 1440 and f.get('link'):
-                              best_link = f['link']
-                              break
-
-                      if not best_link and video_info.get('video_files'):
-                          best_link = video_info['video_files'][0].get('link')
-
-                      if best_link:
-                          video_data = requests.get(best_link, timeout=45).content
-                          clip_name = f"raw_clip_{idx}.mp4"
-                          with open(clip_name, 'wb') as f:
-                              f.write(video_data)
-
-                          norm_name = f"norm_clip_{idx}.mp4"
-                          filtro = (
-                              "scale=1080:1920:force_original_aspect_ratio=increase,"
-                              "crop=1080:1920,setsar=1,fps=30,"
-                              "eq=contrast=1.16:saturation=1.18:brightness=-0.12"
-                          )
-                          os.system(f'ffmpeg -y -ss 0.5 -i {clip_name} -t 2.2 -vf "{filtro}" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p -an {norm_name} 2>/dev/null')
-                          if os.path.exists(norm_name) and os.path.getsize(norm_name) > 8000:
-                              print(f"   ✅ Clip #{idx+1} 100% Fútbol listo (ID {vid_str} - '{query}').")
-                              return norm_name
-              except Exception as e:
-                  print(f"   ⚠️ Error en Pexels con '{query}': {e}")
-              return False
-
-          print("🛡️ Descargando clips verificados de fútbol de élite (cortes cada 2.2s)...")
-          for q in queries:
-              if len(downloaded_clips) >= 12:
-                  break
-              clip = descargar_video_pexels(q, len(downloaded_clips))
-              if clip:
-                  downloaded_clips.append(clip)
-
-          with open('nuevos_pexels_ids.txt', 'w', encoding='utf-8') as f:
-              for nid in newly_used_ids:
-                  f.write(f"{nid}\n")
-
-          if not downloaded_clips:
-              os.system('ffmpeg -y -f lavfi -i "color=c=#0A0B10:s=1080x1920:d=15:r=30" -c:v libx264 -preset ultrafast pexels.mp4 2>/dev/null')
-          else:
-              secuencia = downloaded_clips + random.sample(downloaded_clips, len(downloaded_clips))
-              with open('concat_list.txt', 'w') as f:
-                  for clip in secuencia:
-                      f.write(f"file '{clip}'\n")
-
-              os.system('ffmpeg -y -f concat -safe 0 -i concat_list.txt -c copy pexels.mp4 2>/dev/null')
-              if not os.path.exists('pexels.mp4') or os.path.getsize('pexels.mp4') < 10000:
-                  os.system('ffmpeg -y -f lavfi -i "color=c=#0A0B10:s=1080x1920:d=15:r=30" -c:v libx264 -preset ultrafast pexels.mp4 2>/dev/null')
-          PYTHON_PEXELS
-
-          python3 /tmp/gen_pexels.py
-
-      - name: "🎨 Motor Camaleón IA: Paletas Dinámicas + 3 Layouts + 6 Gráficos Contextuales"
-        timeout-minutes: 15
+      - name: "🎬 Render Broadcast HD + Subtítulos Whisper + Miniatura CTR + Auto-Clipper"
+        timeout-minutes: 25
         run: |
           python3 -c "
           import whisper, json, sys
           sys.stdout.reconfigure(encoding='utf-8')
           model = whisper.load_model('small')
-          result = model.transcribe('voice_only.wav', language='es', word_timestamps=True, temperature=0.0, initial_prompt='Análisis táctico de fútbol, Champions League, goles, marcador, récord histórico, Mundial.')
-          json.dump(result, open('audio.json','w',encoding='utf-8'), ensure_ascii=False)
+          res = model.transcribe('voice_master.wav', language='es', word_timestamps=True, temperature=0.0)
+          json.dump(res, open('whisper_words.json', 'w', encoding='utf-8'), ensure_ascii=False)
           " 2>/dev/null || true
 
-          if [ ! -s "audio.json" ]; then
-            python3 -c "
-          import json
-          t=open('script.txt',encoding='utf-8').read().strip().split()
-          d=float(open('dur.txt').read().strip())
-          tpw=d/max(len(t),1)
-          json.dump({'segments':[{'start':i*tpw,'end':(i+1)*tpw,'text':w,'words':[{'word':w,'start':i*tpw,'end':(i+1)*tpw}]}for i,w in enumerate(t)]},open('audio.json','w',encoding='utf-8'))
-          "
-          fi
-
-          cat << 'PYTHON_CHAMELEON_HUD' > /tmp/gen_broadcast_hud.py
-          import os, sys, re, json, math, textwrap, wave, hashlib
+          cat << 'PYTHON_RENDER_ALL' > /tmp/render_all.py
+          import os, sys, re, json, math, wave, textwrap, subprocess
           import numpy as np
           from PIL import Image, ImageDraw, ImageFont
           sys.stdout.reconfigure(encoding='utf-8')
 
-          dur = float(open('dur.txt').read().strip())
-          equipo = open('equipo.txt','r',encoding='utf-8').read().strip()
-          titulo = open('titulo.txt','r',encoding='utf-8').read().strip()
-          hook_header = open('hook_header.txt','r',encoding='utf-8').read().strip()
-          poll_info = json.load(open('poll_options.json','r',encoding='utf-8'))
-          op_a = poll_info.get('opA', 'MÉRITO HISTÓRICO')
-          op_b = poll_info.get('opB', 'FLOR DE UN DÍA')
-          cat_tema = poll_info.get('cat', 'epica')
-          data = json.load(open('audio.json','r',encoding='utf-8'))
+          proy = json.load(open("proyecto_editorial.json", "r", encoding="utf-8"))
+          tl = json.load(open("timeline_master.json", "r", encoding="utf-8"))
+          wdata = json.load(open("whisper_words.json", "r", encoding="utf-8")) if os.path.exists("whisper_words.json") else {"segments": []}
 
-          # ==============================================================================
-          # 1. SISTEMA CAMALEÓN: SELECCIÓN INTELIGENTE DE PALETA Y LAYOUT SEGÚN EL VÍDEO
-          # ==============================================================================
-          seed_int = int(hashlib.md5((equipo + titulo).encode('utf-8')).hexdigest()[:8], 16)
-          layout_style = seed_int % 3  # 0: Broadcast Split, 1: Bento Dual Grid, 2: Tactical Pro Banner
+          modo = tl["modo"]
+          W, H = tl["W"], tl["H"]
+          dur = tl["total_dur"]
+          font_path = os.path.expanduser("~/.fonts/BebasNeue.ttf")
+          font_name = os.environ.get("FONT_NAME", "Bebas Neue")
 
-          THEMES = [
-              {
-                  "name": "UEFA_CHAMPIONS_GOLD",
-                  "primary": (255, 215, 0),
-                  "secondary": (0, 225, 255),
-                  "bg_panel": (8, 12, 24, 238),
-                  "bg_box": (16, 24, 44, 255),
-                  "badge": "CHAMPIONS DATA",
-                  "ass_num": "&H0000D7FF&",
-                  "ass_kw": "&H00FFFF00&"
-              },
-              {
-                  "name": "OPTA_NEON_ANALYTICS",
-                  "primary": (0, 255, 135),
-                  "secondary": (255, 215, 0),
-                  "bg_panel": (7, 15, 18, 238),
-                  "bg_box": (14, 28, 34, 255),
-                  "badge": "OPTA ANALYTICS",
-                  "ass_num": "&H0087FF00&",
-                  "ass_kw": "&H0000D7FF&"
-              },
-              {
-                  "name": "CRISIS_RED_ALERT",
-                  "primary": (255, 50, 95),
-                  "secondary": (255, 185, 0),
-                  "bg_panel": (18, 8, 14, 238),
-                  "bg_box": (34, 14, 24, 255),
-                  "badge": "ALERTA TÁCTICA",
-                  "ass_num": "&H005F32FF&",
-                  "ass_kw": "&H0000B9FF&"
-              },
-              {
-                  "name": "MUNDIAL_ELECTRIC_CYAN",
-                  "primary": (0, 225, 255),
-                  "secondary": (0, 255, 150),
-                  "bg_panel": (6, 14, 24, 238),
-                  "bg_box": (12, 26, 44, 255),
-                  "badge": "ARCHIVO MUNDIAL",
-                  "ass_num": "&H00FFE100&",
-                  "ass_kw": "&H0096FF00&"
-              },
-              {
-                  "name": "ROYAL_PURPLE_ELITE",
-                  "primary": (190, 90, 255),
-                  "secondary": (0, 245, 212),
-                  "bg_panel": (14, 8, 24, 238),
-                  "bg_box": (26, 16, 44, 255),
-                  "badge": "ELITE SCOUTING",
-                  "ass_num": "&H00D4F500&",
-                  "ass_kw": "&H00FF5ABE&"
-              }
-          ]
-
-          eq_low = (equipo + " " + titulo).lower()
-          if cat_tema == "tactica" or "posesión" in eq_low or "cambios" in eq_low:
-              theme = THEMES[2] if (seed_int % 2 == 0) else THEMES[1]
-          elif any(k in eq_low for k in ["mundial", "sukur", "fontaine", "alemania", "dinamarca", "grecia", "marruecos"]):
-              theme = THEMES[3]
-          elif any(k in eq_low for k in ["madrid", "zidane", "cristiano", "messi", "milan", "steaua"]):
-              theme = THEMES[0]
-          else:
-              theme = THEMES[seed_int % len(THEMES)]
-
-          pri = theme["primary"]
-          sec = theme["secondary"]
-          bg_panel = theme["bg_panel"]
-          bg_box = theme["bg_box"]
-
-          print(f"🎨 Estilo visual seleccionado: {theme['name']} | Layout Modo #{layout_style}")
-
-          font_path = os.path.expanduser('~/.fonts/BebasNeue.ttf')
           def get_font(sz):
               try:
                   return ImageFont.truetype(font_path, sz)
               except Exception:
                   return ImageFont.load_default()
 
-          f_xs = get_font(28)
-          f_sm = get_font(36)
-          f_md = get_font(48)
-          f_lg = get_font(62)
-          f_xl = get_font(84)
+          def draw_txt(dr, x, y, txt, fnt, fill, align="center"):
+              bb = dr.textbbox((0, 0), str(txt), font=fnt)
+              tw, th = bb[2] - bb[0], bb[3] - bb[1]
+              if align == "center": x -= tw / 2
+              elif align == "right": x -= tw
+              dr.text((int(x), int(y - th / 2)), str(txt), font=fnt, fill=fill)
 
-          def draw_text(dr, x, y, txt, fnt, fill, align="left"):
-              txt = str(txt)
-              try:
-                  bb = dr.textbbox((0, 0), txt, font=fnt)
-                  w, h = bb[2] - bb[0], bb[3] - bb[1]
-              except Exception:
-                  w, h = len(txt) * 18, 32
-              if align == "center":
-                  x = int(x - w / 2)
-              elif align == "right":
-                  x = int(x - w)
-              dr.text((int(x), int(y - h / 2 - 3)), txt, font=fnt, fill=fill)
+          # 1. Generar música ambiental cinematográfica sutil
+          sr = 44100
+          t = np.linspace(0, dur + 0.5, int(sr * (dur + 0.5)), endpoint=False)
+          pulse = np.exp(-5.0 * np.mod(t, 0.75)) * np.sin(2 * np.pi * 55.0 * t) * 0.35
+          pad = (np.sin(2 * np.pi * 110.0 * t) + 0.5 * np.sin(2 * np.pi * 165.0 * t)) * 0.12
+          sig = np.clip((pulse + pad) * 0.22, -0.9, 0.9)
+          with wave.open("bgm_master.wav", "w") as wf:
+              wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(sr)
+              wf.writeframes((sig * 32767).astype(np.int16).tobytes())
 
-          # ==============================================================================
-          # 2. CAPA BASE DE RETRANSMISIÓN ADAPTADA AL TEMA (HUD_BASE.PNG)
-          # ==============================================================================
-          base = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
-          db = ImageDraw.Draw(base)
+          os.system('ffmpeg -y -i voice_master.wav -i bgm_master.wav -filter_complex "[0:a]volume=1.0[v];[1:a]volume=0.20[b];[v][b]amix=inputs=2:duration=first,loudnorm=I=-15.5:TP=-1.0:LRA=6[out]" -map "[out]" -acodec pcm_s16le -ar 44100 -ac 1 audio_final.wav 2>/dev/null')
 
-          for y in range(490):
-              a = int(205 * (1 - (y / 490.0)**1.3))
-              db.line([(0, y), (1080, y)], fill=(5, 8, 15, a))
-          for y in range(1260, 1920):
-              a = int(230 * ((y - 1260) / 660.0)**1.2)
-              db.line([(0, y), (1080, y)], fill=(5, 8, 15, a))
-
-          protag_clean = re.sub(r'[^\w\s\-]', '', equipo).upper().strip()[:20]
-          hook_clean = re.sub(r'[^\w\s\%\-]', '', hook_header).upper().strip()[:18]
-
-          if layout_style == 0:
-              # Cabecera Scoreboard Clásica
-              db.rounded_rectangle([55, 95, 1025, 185], radius=16, fill=bg_panel, outline=(pri[0], pri[1], pri[2], 140), width=3)
-              db.rounded_rectangle([55, 95, 290, 185], radius=16, fill=(pri[0], pri[1], pri[2], 255))
-              draw_text(db, 172, 140, theme["badge"], f_sm, (10, 12, 18, 255), "center")
-              draw_text(db, 315, 140, protag_clean, f_lg, (255, 255, 255, 255), "left")
-              db.rounded_rectangle([760, 112, 1005, 168], radius=10, fill=bg_box, outline=(sec[0], sec[1], sec[2], 220), width=2)
-              draw_text(db, 882, 140, hook_clean, f_xs, (sec[0], sec[1], sec[2], 255), "center")
-          elif layout_style == 1:
-              # Cabecera Bento Dual (Dos píldoras flotantes separadas)
-              db.rounded_rectangle([55, 95, 640, 185], radius=18, fill=bg_panel, outline=(pri[0], pri[1], pri[2], 240), width=3)
-              db.ellipse([80, 128, 104, 152], fill=(pri[0], pri[1], pri[2], 255))
-              draw_text(db, 125, 140, protag_clean, f_lg, (255, 255, 255, 255), "left")
-              db.rounded_rectangle([660, 95, 1025, 185], radius=18, fill=(pri[0], pri[1], pri[2], 250))
-              draw_text(db, 842, 140, hook_clean, f_md, (10, 12, 18, 255), "center")
-          else:
-              # Cabecera Barra Táctica Superior con acento lateral
-              db.rounded_rectangle([55, 95, 1025, 185], radius=14, fill=bg_panel, outline=(255, 255, 255, 60), width=2)
-              db.rounded_rectangle([55, 95, 78, 185], radius=6, fill=(pri[0], pri[1], pri[2], 255))
-              draw_text(db, 105, 140, f"{protag_clean}  •  {hook_clean}", f_md, (255, 255, 255, 255), "left")
-              db.rounded_rectangle([810, 114, 1005, 166], radius=8, fill=(pri[0], pri[1], pri[2], 255))
-              draw_text(db, 907, 140, "BOX TO BOX", f_xs, (10, 12, 18, 255), "center")
-
-          base.save('hud_base.png')
-
-          # ==============================================================================
-          # 3. ANÁLISIS SEMÁNTICO DE WHISPER: QUÉ DICE CADA FRASE Y QUÉ GRÁFICO NECESITA
-          # ==============================================================================
+          # 2. Subtítulos ASS limpios y legibles
           all_words = [
-              {'word': w.get('word','').strip(), 'start': float(w.get('start',0.0)), 'end': float(w.get('end',0.0))}
-              for s in data.get('segments',[])
-              for w in s.get('words',[])
-              if w.get('word','').strip() and float(w.get('end',0)) > float(w.get('start',0))
+              {"word": w["word"].strip(), "start": float(w["start"]), "end": float(w["end"])}
+              for s in wdata.get("segments", []) for w in s.get("words", []) if w.get("word", "").strip()
           ]
 
-          cta_start = max(4.5, round(dur - 3.4, 2))
-          usable_end = max(3.8, cta_start - 0.15)
-
-          active_words = [w for w in all_words if w['start'] < usable_end]
-          if not active_words:
-              active_words = [{'word': equipo, 'start': 0.2, 'end': usable_end}]
-
-          num_cards = 4 if usable_end >= 11.0 else 3
-          chunk_size = max(1, math.ceil(len(active_words) / num_cards))
-          word_groups = [active_words[i:i + chunk_size] for i in range(0, len(active_words), chunk_size)][:num_cards]
-
-          num_map = {
-              'CERO':'0','UN':'1','UNO':'1','UNA':'1','DOS':'2','TRES':'3','CUATRO':'4','CINCO':'5',
-              'SEIS':'6','SIETE':'7','OCHO':'8','NUEVE':'9','DIEZ':'10','ONCE':'11',
-              'DOCE':'12','TRECE':'13','QUINCE':'15','VEINTE':'20','TREINTA':'30','CIEN':'100'
-          }
-
-          stopwords = {
-              'EL','LA','LOS','LAS','UN','UNA','DE','DEL','AL','EN','CON','POR','PARA',
-              'SIN','SOBRE','ENTRE','QUE','SE','SU','SUS','ES','SON','FUE','ERA','PERO',
-              'COMO','MÁS','MAS','MUY','YA','NO','SI','O','Y','A','ANTE','CONTRA','CADA'
-          }
-
-          def analizar_bloque_voz(group, idx, used_charts):
-              raw_phrase = ' '.join(w['word'] for w in group)
-              upper_phrase = re.sub(r'[^\w\s\%\-áéíóúÁÉÍÓÚñÑ]', ' ', raw_phrase).upper()
-              tokens = [t for t in upper_phrase.split() if t]
-              norm_tokens = [num_map.get(t, t) for t in tokens]
-              norm_str = ' '.join(norm_tokens)
-
-              stat_big = None
-              stat_unit = "MÉTRICA CLAVE"
-              preferred_chart = None
-
-              # Detección de marcador ("4 A 1", "1 A 7", "2 A 0")
-              m_score = re.search(r'\b(\d)\s*(?:A|\-)\s*(\d)\b', norm_str)
-              if m_score:
-                  stat_big = f"{m_score.group(1)} - {m_score.group(2)}"
-                  stat_unit = "MARCADOR OFICIAL"
-                  preferred_chart = "shotmap"
-
-              # Detección de porcentaje ("70%", "42 POR CIENTO")
-              if not stat_big:
-                  m_pct = re.search(r'\b(\d{1,3})\s*(?:\%|POR\s*CIENTO)\b', norm_str)
-                  if m_pct:
-                      stat_big = f"{m_pct.group(1)}%"
-                      stat_unit = "PORCENTAJE OPTA"
-                      preferred_chart = "gauge"
-
-              # Detección de número + sustantivo ("91 GOLES", "11 SEGUNDOS", "58 PARTIDOS")
-              if not stat_big:
-                  m_num_noun = re.search(r'\b(\d{1,4})\s+([A-ZÁÉÍÓÚÑ]{3,12})\b', norm_str)
-                  if m_num_noun:
-                      stat_big = m_num_noun.group(1)
-                      stat_unit = m_num_noun.group(2)[:12]
-
-              if not stat_big:
-                  m_any = re.search(r'\b(\d{1,4})\b', norm_str)
-                  if m_any:
-                      stat_big = m_any.group(1)
-                      stat_unit = "DATO VERIFICADO"
-
-              if not stat_big:
-                  meaningful = [t for t in norm_tokens if len(t) >= 5 and t not in stopwords]
-                  stat_big = (meaningful[0][:10] if meaningful else f"ACTO 0{idx+1}")
-                  stat_unit = "CLAVE TÁCTICA"
-
-              # Selección inteligente del gráfico según las palabras dichas en esa frase
-              if not preferred_chart:
-                  if any(w in norm_str for w in ['GOL', 'GOLES', 'PORTERO', 'PENALTI', 'PENALTIS', 'PUERTA', 'TIRO', 'ARCO']):
-                      preferred_chart = "shotmap"
-                  elif any(w in norm_str for w in ['MINUTO', 'MINUTOS', 'SEGUNDO', 'SEGUNDOS', 'DESCANSO', 'AÑO', 'AÑOS', 'JORNADAS', 'SEGUIDAS']):
-                      preferred_chart = "timeline"
-                  elif any(w in norm_str for w in ['DEFENSA', 'MEDIOCAMPO', 'ESPALDA', 'METROS', 'CAMPO', 'BLOQUE', 'PIZARRA', 'LATERALES']):
-                      preferred_chart = "pitch"
-                  elif any(w in norm_str for w in ['RÉCORD', 'HISTORIA', 'CAMPEÓN', 'CHAMPIONS', 'MUNDIAL', 'MILLONES', 'CUOTA']):
-                      preferred_chart = "bars"
-                  else:
-                      preferred_chart = "momentum"
-
-              all_chart_types = ["shotmap", "pitch", "Timeline", "bars", "gauge", "momentum"]
-              all_chart_types = [c.lower() for c in all_chart_types]
-              if preferred_chart in used_charts:
-                  for alt in all_chart_types:
-                      if alt not in used_charts:
-                          preferred_chart = alt
-                          break
-              used_charts.add(preferred_chart)
-
-              clean_words = [t for t in tokens if t not in {'Y','O','PERO','QUE'} or len(tokens) < 6]
-              headline_str = ' '.join(clean_words[:10])
-              wrapped = textwrap.wrap(headline_str, width=21)[:2]
-              if not wrapped:
-                  wrapped = [protag_clean]
-
-              return stat_big, stat_unit, wrapped, preferred_chart
-
-          # ==============================================================================
-          # 4. MOTOR DE 6 GRÁFICOS VECTORIALES INTELIGENTES (CERO PLANTILLAS REPETIDAS)
-          # ==============================================================================
-          def dibujar_grafico_inteligente(dr, chart_type, x0, y0, w, h, acc, sec_col):
-              dr.rounded_rectangle([x0, y0, x0 + w, y0 + h], radius=16, fill=bg_box, outline=(255, 255, 255, 45), width=2)
-
-              if chart_type == "shotmap":
-                  # PORTERÍA + MAPA DE DISPAROS xG (Cuando habla de goles, tiros, penaltis o porteros)
-                  draw_text(dr, x0 + w // 2, y0 + 20, "MAPA DE GOL xG", f_xs, (acc[0], acc[1], acc[2], 255), "center")
-                  gx1, gy1, gx2, gy2 = x0 + 26, y0 + 42, x0 + w - 26, y0 + h - 24
-                  # Postes y larguero de la portería
-                  dr.line([(gx1, gy2), (gx1, gy1), (gx2, gy1), (gx2, gy2)], fill=(255, 255, 255, 230), width=4)
-                  # Red de la portería
-                  for nx in range(gx1 + 20, gx2, 22):
-                      dr.line([(nx, gy1 + 3), (nx, gy2)], fill=(255, 255, 255, 35), width=1)
-                  for ny in range(gy1 + 18, gy2, 20):
-                      dr.line([(gx1 + 3, ny), (gx2 - 3, ny)], fill=(255, 255, 255, 35), width=1)
-                  # Impactos de gol en las escuadras
-                  targets = [(gx1 + 28, gy1 + 24, 14), (gx2 - 30, gy1 + 28, 16), ((gx1 + gx2)//2, gy2 - 22, 11)]
-                  for (tx, ty, tr) in targets:
-                      dr.ellipse([tx - tr, ty - tr, tx + tr, ty + tr], fill=(acc[0], acc[1], acc[2], 110), outline=(acc[0], acc[1], acc[2], 255), width=3)
-                      dr.ellipse([tx - 5, ty - 5, tx + 5, ty + 5], fill=(255, 255, 255, 255))
-
-              elif chart_type == "pitch":
-                  # PIZARRA TÁCTICA VECTORIAL (Cuando habla de defensa, mediocampo, metros, presión)
-                  px1, py1, px2, py2 = x0 + 18, y0 + 18, x0 + w - 18, y0 + h - 18
-                  dr.rectangle([px1, py1, px2, py2], outline=(255, 255, 255, 110), width=2)
-                  mid_x, mid_y = (px1 + px2) // 2, (py1 + py2) // 2
-                  dr.line([(mid_x, py1), (mid_x, py2)], fill=(255, 255, 255, 80), width=2)
-                  dr.ellipse([mid_x - 22, mid_y - 22, mid_x + 22, mid_y + 22], outline=(255, 255, 255, 80), width=2)
-                  pts = [(px1 + 24, py2 - 24), (mid_x - 8, py1 + 34), (px2 - 26, mid_y - 10)]
-                  dr.line(pts, fill=(acc[0], acc[1], acc[2], 255), width=4)
-                  for (nx, ny) in pts:
-                      dr.ellipse([nx - 8, ny - 8, nx + 8, ny + 8], fill=(acc[0], acc[1], acc[2], 255), outline=(255, 255, 255, 255), width=2)
-
-              elif chart_type == "timeline":
-                  # CRONÓMETRO / LÍNEA DE TIEMPO 0'-90' (Cuando habla de minutos, segundos o rachas)
-                  draw_text(dr, x0 + w // 2, y0 + 24, "CRONOLOGÍA CLAVE", f_xs, (acc[0], acc[1], acc[2], 255), "center")
-                  ly = y0 + h // 2 + 8
-                  lx1, lx2 = x0 + 24, x0 + w - 24
-                  dr.line([(lx1, ly), (lx2, ly)], fill=(90, 105, 135, 255), width=4)
-                  marks = [(lx1, "0'"), ((lx1 + lx2)//2, "45'"), (lx2 - 18, "90'")]
-                  for (mx, mlabel) in marks:
-                      dr.ellipse([mx - 7, ly - 7, mx + 7, ly + 7], fill=(200, 210, 230, 255))
-                      draw_text(dr, mx, ly + 28, mlabel, f_xs, (180, 195, 220, 255), "center")
-                  # Nodo explosivo en el momento clave
-                  hx = lx2 - 36
-                  dr.ellipse([hx - 18, ly - 18, hx + 18, ly + 18], fill=(acc[0], acc[1], acc[2], 95), outline=(acc[0], acc[1], acc[2], 255), width=3)
-                  dr.ellipse([hx - 7, ly - 7, hx + 7, ly + 7], fill=(255, 255, 255, 255))
-                  draw_text(dr, hx, ly - 32, "CLAVE", f_xs, (acc[0], acc[1], acc[2], 255), "center")
-
-              elif chart_type == "gauge":
-                  # MEDIDOR DE DOMINIO TÁCTICO / PORCENTAJES
-                  draw_text(dr, x0 + w // 2, y0 + 24, "BALANCE TÁCTICO", f_xs, (255, 255, 255, 240), "center")
-                  labels = ["ATA", "PRE", "EFEC"]
-                  pcts = [0.92, 0.68, 0.86]
-                  for ri in range(3):
-                      ry = y0 + 52 + ri * 46
-                      draw_text(dr, x0 + 20, ry + 8, labels[ri], f_xs, (acc[0], acc[1], acc[2], 255), "left")
-                      bx1, bx2 = x0 + 78, x0 + w - 20
-                      dr.rounded_rectangle([bx1, ry, bx2, ry + 18], radius=8, fill=(35, 45, 68, 255))
-                      fw = int((bx2 - bx1) * pcts[ri])
-                      dr.rounded_rectangle([bx1, ry, bx1 + fw, ry + 18], radius=8, fill=(acc[0], acc[1], acc[2], 255))
-
-              elif chart_type == "bars":
-                  # BARRAS COMPARATIVAS DE RÉCORD HISTÓRICO
-                  draw_text(dr, x0 + w // 2, y0 + 20, "ESCALA HISTÓRICA", f_xs, (acc[0], acc[1], acc[2], 255), "center")
-                  bars = [0.35, 0.50, 0.45, 0.68, 0.96]
-                  bw, gap = 24, 14
-                  start_x = x0 + 24
-                  base_y = y0 + h - 20
-                  max_bh = h - 52
-                  for bi, val in enumerate(bars):
-                      bx = start_x + bi * (bw + gap)
-                      bh = int(max_bh * val)
-                      c_bar = (acc[0], acc[1], acc[2], 255) if bi == len(bars) - 1 else (65, 80, 110, 220)
-                      dr.rounded_rectangle([bx, base_y - bh, bx + bw, base_y], radius=6, fill=c_bar)
-
-              else:
-                  # CURVA DE MOMENTUM / RENDIMIENTO
-                  draw_text(dr, x0 + w // 2, y0 + 20, "CURVA DE IMPACTO", f_xs, (acc[0], acc[1], acc[2], 255), "center")
-                  pts = [
-                      (x0 + 22, y0 + h - 28),
-                      (x0 + 65, y0 + h - 52),
-                      (x0 + 110, y0 + h - 42),
-                      (x0 + 155, y0 + 52),
-                      (x0 + w - 24, y0 + 36)
-                  ]
-                  dr.line(pts, fill=(acc[0], acc[1], acc[2], 255), width=5)
-                  lx, ly = pts[-1]
-                  dr.ellipse([lx - 10, ly - 10, lx + 10, ly + 10], fill=(acc[0], acc[1], acc[2], 255), outline=(255, 255, 255, 255), width=3)
-
-          used_charts = set()
-          cards_meta = []
-
-          for idx, grp in enumerate(word_groups):
-              t_start = round(max(0.15, grp[0]['start'] - 0.05), 2)
-              if idx < len(word_groups) - 1:
-                  t_end = round(max(t_start + 0.8, word_groups[idx + 1][0]['start'] - 0.08), 2)
-              else:
-                  t_end = round(max(t_start + 0.8, usable_end), 2)
-
-              stat_big, stat_unit, wrapped_lines, chart_type = analizar_bloque_voz(grp, idx, used_charts)
-              acc = pri if (idx % 2 == 0) else sec
-
-              im = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
-              dr = ImageDraw.Draw(im)
-
-              if layout_style == 1:
-                  # MODO BENTO DUAL: Dos tarjetas separadas con aire entre ellas
-                  dr.rounded_rectangle([55, 205, 735, 455], radius=24, fill=bg_panel, outline=(acc[0], acc[1], acc[2], 245), width=4)
-                  dr.rounded_rectangle([755, 205, 1025, 455], radius=24, fill=bg_panel, outline=(255, 255, 255, 80), width=3)
-              else:
-                  # MODO BROADCAST PANEL COMPLETO
-                  dr.rounded_rectangle([55, 205, 1025, 455], radius=24, fill=bg_panel, outline=(acc[0], acc[1], acc[2], 245), width=4)
-
-              # Bloque Izquierdo: Dato Gigante extraído de la frase
-              dr.rounded_rectangle([75, 225, 345, 435], radius=18, fill=bg_box, outline=(acc[0], acc[1], acc[2], 140), width=2)
-              dr.rounded_rectangle([92, 238, 328, 276], radius=8, fill=(acc[0], acc[1], acc[2], 255))
-              draw_text(dr, 210, 257, stat_unit[:14], f_xs, (10, 12, 18, 255), "center")
-
-              font_stat = f_xl if len(str(stat_big)) <= 6 else f_lg
-              draw_text(dr, 210, 344, str(stat_big), font_stat, (255, 255, 255, 255), "center")
-
-              dr.rounded_rectangle([92, 404, 328, 418], radius=6, fill=(35, 45, 65, 255))
-              prog_w = int(236 * (0.74 + 0.08 * (idx % 3)))
-              dr.rounded_rectangle([92, 404, 92 + prog_w, 418], radius=6, fill=(acc[0], acc[1], acc[2], 255))
-
-              # Columna Central: Frase sincronizada con la voz
-              draw_text(dr, 370, 248, f"EN VIVO • DATO 0{idx+1}", f_xs, (acc[0], acc[1], acc[2], 255), "left")
-              y_line = 305 if len(wrapped_lines) > 1 else 330
-              for ln in wrapped_lines:
-                  draw_text(dr, 370, y_line, ln, f_md, (255, 255, 255, 255), "left")
-                  y_line += 56
-
-              for bi in range(11):
-                  bx = 370 + bi * 22
-                  bh = 10 + ((bi * 7 + idx * 5) % 18)
-                  dr.rounded_rectangle([bx, 422 - bh, bx + 12, 422], radius=3, fill=(acc[0], acc[1], acc[2], 210))
-
-              # Columna Derecha: Gráfico Inteligente adaptado a las palabras de esa frase
-              dibujar_grafico_inteligente(dr, chart_type, 765, 225, 240, 210, acc, sec)
-
-              fname = f"card_{idx}.png"
-              im.save(fname)
-              cards_meta.append({'file': fname, 'start': t_start, 'end': t_end, 'stat': stat_big, 'chart': chart_type})
-              print(f"   📊 Tarjeta #{idx+1} [{t_start}s-{t_end}s] ({chart_type}): [{stat_big}] -> {' / '.join(wrapped_lines)}")
-
-          # ==============================================================================
-          # 5. TARJETA FINAL DE ENCUESTA ADAPTADA AL DEBATE DEL VÍDEO (OPCIÓN A vs OPCIÓN B)
-          # ==============================================================================
-          cta_im = Image.new('RGBA', (1080, 1920), (0, 0, 0, 0))
-          d_cta = ImageDraw.Draw(cta_im)
-
-          d_cta.rounded_rectangle([55, 205, 1025, 465], radius=24, fill=bg_panel, outline=(pri[0], pri[1], pri[2], 255), width=4)
-          d_cta.rounded_rectangle([290, 222, 790, 266], radius=10, fill=(pri[0], pri[1], pri[2], 255))
-          draw_text(d_cta, 540, 244, "ENCUESTA DEL DÍA • VOTA A O B ABAJO", f_xs, (10, 12, 18, 255), "center")
-
-          d_cta.rounded_rectangle([85, 288, 520, 435], radius=16, fill=bg_box, outline=(0, 255, 135, 245), width=3)
-          draw_text(d_cta, 302, 330, "COMENTA 'A'", f_xs, (0, 255, 135, 255), "center")
-          draw_text(d_cta, 302, 385, op_a[:18], f_md, (255, 255, 255, 255), "center")
-
-          d_cta.rounded_rectangle([560, 288, 995, 435], radius=16, fill=bg_box, outline=(255, 65, 105, 245), width=3)
-          draw_text(d_cta, 777, 330, "COMENTA 'B'", f_xs, (255, 65, 105, 255), "center")
-          draw_text(d_cta, 777, 385, op_b[:18], f_md, (255, 255, 255, 255), "center")
-
-          d_cta.rounded_rectangle([120, 1340, 960, 1445], radius=24, fill=(pri[0], pri[1], pri[2], 250), outline=(255, 255, 255, 255), width=4)
-          draw_text(d_cta, 540, 1392, f"¿{op_a[:14]} O {op_b[:14]}? TE LEO 👇", f_md, (10, 12, 18, 255), "center")
-
-          cta_im.save('card_cta.png')
-          json.dump({'cards': cards_meta, 'cta_start': cta_start, 'dur': dur}, open('cards_timing.json','w',encoding='utf-8'))
-
-          # ==============================================================================
-          # 6. BASE SONORA + SFX SINCRONIZADOS AL MILISEGUNDO CON CADA CAMBIO DE TARJETA
-          # ==============================================================================
-          sr = 44100
-          total_dur = dur + 0.8
-          t = np.linspace(0, total_dur, int(sr * total_dur), endpoint=False)
-
-          beat_env = np.exp(-7.0 * np.mod(t, 0.58))
-          sub_bass = np.sin(2 * np.pi * 58.0 * t) * beat_env * 0.45
-          warm_pad = (np.sin(2 * np.pi * 116.0 * t) + 0.4 * np.sin(2 * np.pi * 174.0 * t)) * 0.10
-          hook_hit = np.exp(-9.5 * t) * np.sin(2 * np.pi * (105.0 - 45.0 * np.minimum(t, 0.8)) * t) * 0.70
-
-          sfx = np.zeros_like(t)
-          trigger_times = [c['start'] for c in cards_meta] + [cta_start]
-          for pt in trigger_times:
-              if 0.05 <= pt < total_dur - 0.25:
-                  mask = (t >= pt) & (t < pt + 0.18)
-                  tl = t[mask] - pt
-                  sfx[mask] = np.exp(-24.0 * tl) * np.sin(2 * np.pi * (480.0 + 1500.0 * tl) * tl) * 0.58
-
-          signal = np.clip((sub_bass + warm_pad + hook_hit + sfx) * 0.23, -0.95, 0.95)
-          pcm = (signal * 32767).astype(np.int16)
-          with wave.open('bgm.wav', 'w') as wf:
-              wf.setnchannels(1)
-              wf.setsampwidth(2)
-              wf.setframerate(sr)
-              wf.writeframes(pcm.tobytes())
-
-          # ==============================================================================
-          # 7. SUBTÍTULOS DINÁMICOS CON LOS COLORES DEL TEMA CAMALEÓN
-          # ==============================================================================
-          font_name = os.environ.get('FONT_NAME', 'Bebas Neue')
-          ass_num_col = theme["ass_num"]
-          ass_kw_col = theme["ass_kw"]
-
-          def fmt(s):
+          def fmt_ass(s):
               return f"{int(s//3600)}:{int((s%3600)//60):02d}:{int(s%60):02d}.{min(int(round((s%1)*100)),99):02d}"
 
-          def clean_sub(txt):
-              return re.sub(r' {2,}', ' ', txt.replace('{','').replace('}','').replace('\\','').replace('\n',' ')).strip()
+          f_size = 124 if modo == "short" else 68
+          margin_v = 560 if modo == "short" else 85
+          max_words_line = 2 if modo == "short" else 6
 
-          impact_keywords = {
-              'GOL','GOLES','RÉCORD','RECORD','HISTORIA','BRUTAL','CRISIS','FRACASO',
-              'MENTIRA','FRAUDE','CAMPEÓN','CAMPEONES','MUNDIAL','CHAMPIONS','MILLONES',
-              'NUNCA','NADIE','DESASTRE','COLAPSO','PELIGRO','ERROR','BANQUILLO','LOCURA',
-              'IMPOSIBLE','SECRETO','PROBLEMA','VERDAD','ROBO','MILAGRO','SUERTE','RIAZOR'
-          }
-
-          header_lines = [
-              "[Script Info]",
-              "ScriptType: v4.00+",
-              "WrapStyle: 0",
-              "ScaledBorderAndShadow: yes",
-              "PlayResX: 1080",
-              "PlayResY: 1920",
-              "",
+          ass_lines = [
+              "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "",
               "[V4+ Styles]",
               "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
-              f"Style: Default,{font_name},138,&H00FFFFFF,&H00FFFFFF,&H00000000,&HB4000000,-1,0,0,0,100,100,2,0,1,12,6,5,80,120,0,1",
-              "",
-              "[Events]",
-              "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
+              f"Style: Default,{font_name},{f_size},&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0000000,-1,0,0,0,100,100,1,0,1,8,4,2,60,60,{margin_v},1",
+              "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text"
           ]
 
-          chunks, cur, chars = [], [], 0
+          cur = []
+          chunks = []
           for i, w in enumerate(all_words):
-              w_upper = clean_sub(w['word']).upper()
-              clean_w = re.sub(r'[^\w]','',w_upper)
-              has_number = bool(re.search(r'\d', w_upper)) or (clean_w in num_map)
-              if has_number:
-                  w_text = f"{{\\c{ass_num_col}}}{w_upper}{{\\c&H00FFFFFF&}}"
-              elif clean_w in impact_keywords:
-                  w_text = f"{{\\c{ass_kw_col}}}{w_upper}{{\\c&H00FFFFFF&}}"
-              else:
-                  w_text = w_upper
+              wu = w["word"].upper().replace("{", "").replace("}", "")
+              if re.search(r'\d', wu):
+                  wu = f"{{\\c&H0000D7FF&}}{wu}{{\\c&H00FFFFFF&}}"
+              cur.append({"t": wu, "s": w["start"], "e": w["end"]})
+              if len(cur) >= max_words_line or i == len(all_words) - 1:
+                  chunks.append({"t": " ".join(x["t"] for x in cur), "s": cur[0]["s"], "e": cur[-1]["e"]})
+                  cur = []
 
-              cur.append({'text': w_text, 'start': w['start'], 'end': w['end']})
-              chars += len(re.sub(r'\{.*?\}','',w_text))
-              if len(cur) >= 2 or chars > 10 or i == len(all_words)-1:
-                  chunks.append({'text':' '.join(x['text'] for x in cur), 'start':cur[0]['start'], 'end':cur[-1]['end']})
-                  cur, chars = [], 0
-
-          lines = []
           for i, c in enumerate(chunks):
-              end = chunks[i+1]['start'] if i < len(chunks)-1 else c['end'] + 0.18
-              if c['start'] < end:
-                  lines.append(f"Dialogue: 0,{fmt(c['start'])},{fmt(end)},Default,,0,0,0,,{{\\pos(525,1160)\\fscx82\\fscy82\\t(0,75,\\fscx107\\fscy107)\\t(75,130,\\fscx100\\fscy100)}}{c['text']}")
+              end_t = chunks[i+1]["s"] if i < len(chunks)-1 else c["e"] + 0.15
+              if c["s"] < end_t:
+                  anim = r"{\fscx90\fscy90\t(0,65,\fscx104\fscy104)\t(65,120,\fscx100\fscy100)}" if modo == "short" else ""
+                  ass_lines.append(f"Dialogue: 0,{fmt_ass(c['s'])},{fmt_ass(end_t)},Default,,0,0,0,,{anim}{c['t']}")
+          open("subs.ass", "w", encoding="utf-8").write("\n".join(ass_lines))
 
-          open('subtitles.ass','w',encoding='utf-8').write('\n'.join(header_lines + lines))
-          PYTHON_CHAMELEON_HUD
+          # 3. Diseño gráfico minimalista sin cajas invasivas
+          hud = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+          dh = ImageDraw.Draw(hud)
+          if modo == "short":
+              # Solo una píldora limpia arriba + viñeta suave abajo (88% de pantalla libre)
+              for y in range(280):
+                  dh.line([(0, y), (W, y)], fill=(5, 8, 14, int(170 * (1 - y/280))))
+              for y in range(1380, H):
+                  dh.line([(0, y), (W, y)], fill=(5, 8, 14, int(210 * ((y-1380)/540))))
+              dh.rounded_rectangle([60, 85, 1020, 165], radius=20, fill=(10, 14, 24, 225), outline=(255, 215, 0, 220), width=3)
+              draw_txt(dh, 540, 125, f"BOX TO BOX FC  •  {proy['dato_1']}", get_font(42), (255, 215, 0, 255), "center")
+          else:
+              # Marca de agua elegante de documental en esquina superior derecha
+              dh.rounded_rectangle([W - 340, 45, W - 50, 105], radius=12, fill=(10, 14, 24, 200), outline=(255, 215, 0, 180), width=2)
+              draw_txt(dh, W - 195, 75, "BOX TO BOX DOCS", get_font(32), (255, 215, 0, 255), "center")
+          hud.save("hud_clean.png")
 
-          python3 /tmp/gen_broadcast_hud.py
+          # Tarjetas de impacto limpias (2 en Short, 5 lower-thirds de capítulo en Largo)
+          overlays = []
+          if modo == "short":
+              card1 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+              d1 = ImageDraw.Draw(card1)
+              d1.rounded_rectangle([140, 210, 940, 365], radius=24, fill=(12, 16, 28, 225), outline=(0, 255, 140, 230), width=4)
+              draw_txt(d1, 540, 288, proy["dato_1"], get_font(112), (255, 255, 255, 255), "center")
+              card1.save("ov_0.png")
 
-          ffmpeg -y -i voice_only.wav -i bgm.wav -filter_complex "[0:a]volume=1.0[v];[1:a]volume=0.22[b];[v][b]amix=inputs=2:duration=first:dropout_transition=1,loudnorm=I=-16.0:TP=-1.1:LRA=6[outa]" -map "[outa]" -acodec pcm_s16le -ar 44100 -ac 1 audio.wav 2>/dev/null || cp voice_only.wav audio.wav
+              card2 = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+              d2 = ImageDraw.Draw(card2)
+              d2.rounded_rectangle([140, 210, 940, 365], radius=24, fill=(12, 16, 28, 225), outline=(255, 215, 0, 230), width=4)
+              draw_txt(d2, 540, 288, proy["dato_2"], get_font(104), (255, 215, 0, 255), "center")
+              card2.save("ov_1.png")
 
-      - name: "🎬 Renderizar Vídeo Final con Infografías Sincronizadas"
-        timeout-minutes: 20
-        run: |
-          cat << 'PYTHON_RENDER' > /tmp/run_render.py
-          import os, json, subprocess
+              overlays = [
+                  {"file": "ov_0.png", "s": 1.2, "e": round(dur * 0.42, 2)},
+                  {"file": "ov_1.png", "s": round(dur * 0.50, 2), "e": round(dur * 0.85, 2)}
+              ]
+          else:
+              for idx, cap in enumerate(tl["capitulos"]):
+                  ov_f = f"ov_cap_{idx}.png"
+                  im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                  dr = ImageDraw.Draw(im)
+                  dr.rounded_rectangle([70, 70, 820, 175], radius=16, fill=(10, 14, 24, 230), outline=(255, 215, 0, 230), width=3)
+                  draw_txt(dr, 100, 100, f"CAPÍTULO 0{idx+1}", get_font(28), (255, 215, 0, 255), "left")
+                  draw_txt(dr, 100, 142, cap["titulo"].upper()[:38], get_font(44), (255, 255, 255, 255), "left")
+                  im.save(ov_f)
+                  overlays.append({"file": ov_f, "s": cap["start"] + 0.5, "e": min(cap["end"] - 0.5, cap["start"] + 7.5)})
 
-          timing = json.load(open('cards_timing.json', 'r', encoding='utf-8'))
-          dur = timing['dur']
-          cta_start = timing['cta_start']
-          cards = timing['cards']
+          # 4. Renderizar vídeo maestro
+          ass_p = os.path.abspath("subs.ass").replace(":", "\\:")
+          f_dir = os.path.expanduser("~/.fonts").replace(":", "\\:")
+          cmd = ["ffmpeg", "-y", "-stream_loop", "-1", "-i", "visual_bed.mp4", "-i", "audio_final.wav", "-i", "hud_clean.png"]
+          for ov in overlays:
+              cmd.extend(["-i", ov["file"]])
 
-          ass_path = os.path.abspath('subtitles.ass').replace(':', '\\:')
-          fonts_dir = os.path.expanduser('~/.fonts').replace(':', '\\:')
-
-          cmd = [
-              'ffmpeg', '-y',
-              '-stream_loop', '-1', '-i', 'pexels.mp4',
-              '-i', 'audio.wav',
-              '-i', 'hud_base.png'
-          ]
-
-          for c in cards:
-              cmd.extend(['-i', c['file']])
-          cmd.extend(['-i', 'card_cta.png'])
-
-          fc = ["[0:v]scale=1080:1920,setsar=1[bg]", "[bg][2:v]overlay=0:0[u0]"]
-          last_label = "u0"
-
-          for idx, c in enumerate(cards):
-              in_idx = 3 + idx
-              next_label = f"u{idx+1}"
-              s_t = c['start']
-              e_t = c['end']
-              fc.append(f"[{last_label}][{in_idx}:v]overlay=0:0:enable='between(t\\,{s_t}\\,{e_t})'[{next_label}]")
-              last_label = next_label
-
-          cta_idx = 3 + len(cards)
-          fc.append(f"[{last_label}][{cta_idx}:v]overlay=0:0:enable='gte(t\\,{cta_start})'[ucta]")
-          fc.append(f"[ucta]subtitles='{ass_path}':fontsdir='{fonts_dir}'[vsubs]")
-          fc.append(f"[vsubs]drawbox=x=0:y=0:w='min(iw\\,iw*t/{dur})':h=14:color=0xFFD700@0.98:t=fill[outv]")
+          fc = [f"[0:v]scale={W}:{H},setsar=1[bg]", "[bg][2:v]overlay=0:0[u0]"]
+          last = "u0"
+          for i, ov in enumerate(overlays):
+              nxt = f"u{i+1}"
+              fc.append(f"[{last}][{3+i}:v]overlay=0:0:enable='between(t\\,{ov['s']}\\,{ov['e']})'[{nxt}]")
+              last = nxt
+          fc.append(f"[{last}]subtitles='{ass_p}':fontsdir='{f_dir}'[outv]")
 
           cmd.extend([
-              '-filter_complex', ';'.join(fc),
-              '-map', '[outv]', '-map', '1:a',
-              '-c:v', 'libx264', '-preset', 'fast', '-crf', '21',
-              '-pix_fmt', 'yuv420p', '-r', '30',
-              '-c:a', 'aac', '-b:a', '192k',
-              '-t', str(dur), '-movflags', '+faststart', 'output.mp4'
+              "-filter_complex", ";".join(fc),
+              "-map", "[outv]", "-map", "1:a",
+              "-c:v", "libx264", "-preset", "fast", "-crf", "21",
+              "-pix_fmt", "yuv420p", "-r", "30",
+              "-c:a", "aac", "-b:a", "192k",
+              "-t", str(dur), "-movflags", "+faststart", "output_master.mp4"
           ])
-
-          print("🎬 Ejecutando FFmpeg Chameleon Broadcast Render...")
           subprocess.run(cmd, check=True)
-          print("✅ Render completado con éxito.")
-          PYTHON_RENDER
+          print("✅ Vídeo maestro renderizado: output_master.mp4")
 
-          python3 /tmp/run_render.py
+          # 5. Si es LARGO: crear Miniatura CTR 1280x720 + Auto-Clipper Short 9:16
+          if modo == "largo":
+              if os.path.exists("thumb_bg.jpg"):
+                  th = Image.open("thumb_bg.jpg").convert("RGBA").resize((1280, 720))
+              else:
+                  th = Image.new("RGBA", (1280, 720), (14, 20, 36, 255))
+              dth = ImageDraw.Draw(th)
+              # Degradado oscuro lateral para legibilidad brutal
+              for x in range(780):
+                  dth.line([(x, 0), (x, 720)], fill=(5, 8, 15, int(235 * (1 - x/780))))
+              dth.rounded_rectangle([55, 65, 380, 125], radius=12, fill=(220, 30, 50, 255))
+              draw_txt(dth, 217, 95, "REPORTAJE EXCLUSIVO", get_font(34), (255, 255, 255, 255), "center")
 
-      - name: "📺 Publicar en YouTube + SEO Dinámico"
-        id: youtube
-        continue-on-error: true
-        timeout-minutes: 10
+              lines_th = textwrap.wrap(proy["miniatura_texto"].upper(), width=13)[:3]
+              y_th = 240
+              for li, ltxt in enumerate(lines_th):
+                  col = (255, 215, 0, 255) if li == 0 else (255, 255, 255, 255)
+                  draw_txt(dth, 60, y_th, ltxt, get_font(126), col, "left")
+                  y_th += 130
+              th.convert("RGB").save("thumbnail.jpg", quality=95)
+              print("🖼️ Miniatura de Alto CTR creada: thumbnail.jpg")
+
+              # Auto-Clipper: extraer 32s del Capítulo 3 (clímax) en vertical 9:16
+              cap_clip = tl["capitulos"][min(2, len(tl["capitulos"]) - 1)]
+              clip_start = cap_clip["start"]
+              clip_dur = min(32.0, cap_clip["end"] - clip_start)
+
+              banner_clip = Image.new("RGBA", (1080, 1920), (0, 0, 0, 0))
+              dbc = ImageDraw.Draw(banner_clip)
+              dbc.rounded_rectangle([90, 1540, 990, 1650], radius=22, fill=(255, 215, 0, 245), outline=(255, 255, 255, 255), width=4)
+              draw_txt(dbc, 540, 1595, "📺 REPORTAJE COMPLETO EN EL CANAL 👆", get_font(46), (10, 14, 24, 255), "center")
+              banner_clip.save("banner_clip.png")
+
+              os.system(
+                  f'ffmpeg -y -ss {clip_start} -i output_master.mp4 -i banner_clip.png -t {clip_dur} '
+                  f'-filter_complex "[0:v]split=2[bg][fg];[bg]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=20:5[bgl];'
+                  f'[fg]scale=1080:-2[fgl];[bgl][fgl]overlay=0:(H-h)/2[v1];[v1][1:v]overlay=0:0[outv]" '
+                  f'-map "[outv]" -map "0:a" -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 192k teaser_short.mp4 2>/dev/null'
+              )
+              if os.path.exists("teaser_short.mp4") and os.path.getsize("teaser_short.mp4") > 20000:
+                  print("✂️ Auto-Clipper Short generado: teaser_short.mp4")
+          PYTHON_RENDER_ALL
+
+          python3 /tmp/render_all.py
+
+      - name: "📺 Publicar en YouTube (Vídeos + Miniatura + Auto-Clipper + Capítulos)"
+        timeout-minutes: 12
         env:
           YOUTUBE_CLIENT_ID_1: ${{ secrets.YOUTUBE_CLIENT_ID_1 }}
           YOUTUBE_CLIENT_SECRET_1: ${{ secrets.YOUTUBE_CLIENT_SECRET_1 }}
@@ -935,114 +810,111 @@ jobs:
           YOUTUBE_CLIENT_SECRET_4: ${{ secrets.YOUTUBE_CLIENT_SECRET_4 }}
           YOUTUBE_REFRESH_TOKEN_4: ${{ secrets.YOUTUBE_REFRESH_TOKEN_4 }}
         run: |
-          cat << 'PYTHON_YT' > /tmp/subir_yt.py
-          import os, sys, re
+          cat << 'PYTHON_PUB' > /tmp/publicar_yt.py
+          import os, sys, json
           from datetime import datetime, timezone
           from google.auth.transport.requests import Request
           from google.oauth2.credentials import Credentials
           from googleapiclient.discovery import build
           from googleapiclient.http import MediaFileUpload
-          from googleapiclient.errors import HttpError
           sys.stdout.reconfigure(encoding='utf-8')
+
+          proy = json.load(open("proyecto_editorial.json", "r", encoding="utf-8"))
+          tl = json.load(open("timeline_master.json", "r", encoding="utf-8"))
+          modo = proy["modo"]
 
           hora_idx = (datetime.now(timezone.utc).hour % 4) + 1
           orden = [hora_idx] + [i for i in [1, 2, 3, 4] if i != hora_idx]
 
-          def get_creds(idx):
-              c_id = os.environ.get(f'YOUTUBE_CLIENT_ID_{idx}', '').strip()
-              c_sec = os.environ.get(f'YOUTUBE_CLIENT_SECRET_{idx}', '').strip()
-              r_tok = os.environ.get(f'YOUTUBE_REFRESH_TOKEN_{idx}', '').strip()
-              if not c_id or not c_sec or not r_tok:
-                  return None
-              c = Credentials.from_authorized_user_info({
-                  'client_id': c_id,
-                  'client_secret': c_sec,
-                  'refresh_token': r_tok,
-                  'token_uri': 'https://oauth2.googleapis.com/token',
-                  'scopes': ['https://www.googleapis.com/auth/youtube.upload']
-              })
-              c.refresh(Request())
-              return c
+          def get_yt():
+              for idx in orden:
+                  cid = os.environ.get(f"YOUTUBE_CLIENT_ID_{idx}", "").strip()
+                  csec = os.environ.get(f"YOUTUBE_CLIENT_SECRET_{idx}", "").strip()
+                  rtok = os.environ.get(f"YOUTUBE_REFRESH_TOKEN_{idx}", "").strip()
+                  if cid and csec and rtok:
+                      try:
+                          c = Credentials.from_authorized_user_info({
+                              "client_id": cid, "client_secret": csec, "refresh_token": rtok,
+                              "token_uri": "https://oauth2.googleapis.com/token",
+                              "scopes": ["https://www.googleapis.com/auth/youtube.upload"]
+                          })
+                          c.refresh(Request())
+                          return build("youtube", "v3", credentials=c), idx
+                      except Exception:
+                          continue
+              return None, None
 
-          titulo = open('titulo.txt','r',encoding='utf-8').read().strip()[:100]
-          desc = open('descripcion.txt','r',encoding='utf-8').read().strip()[:4900]
-          equipo = open('equipo.txt','r',encoding='utf-8').read().strip() if os.path.exists('equipo.txt') else 'futbol'
-          equipo_tag = re.sub(r'[^\w]', '', equipo.lower())
+          yt, cred_idx = get_yt()
+          if not yt:
+              print("❌ No hay credenciales válidas de YouTube.")
+              sys.exit(1)
 
-          if '#Shorts' not in desc and '#shorts' not in desc:
-              desc = desc + f"\n\n#Shorts #Futbol #{equipo_tag} #BoxToBoxFC"
+          desc = proy["descripcion"]
+          if modo == "largo":
+              caps_str = "\n\nCAPÍTULOS DEL REPORTAJE:\n"
+              for c in tl["capitulos"]:
+                  mm = int(c["start"] // 60)
+                  ss = int(c["start"] % 60)
+                  caps_str += f"{mm:02d}:{ss:02d} - {c['titulo']}\n"
+              desc += caps_str
 
-          tags = ['futbol','shorts','futbolshorts','boxtoboxfc',equipo.lower(),equipo_tag,'recordsfutbol','championsleague','laliga','mundial']
-          body = {
-              'snippet': {
-                  'title': titulo,
-                  'description': desc,
-                  'tags': tags,
-                  'categoryId': '17'
-              },
-              'status': {
-                  'privacyStatus': 'public',
-                  'selfDeclaredMadeForKids': False
+          def subir_archivo(filepath, titulo, descripcion, tags):
+              body = {
+                  "snippet": {"title": titulo[:98], "description": descripcion[:4900], "tags": tags, "categoryId": "17"},
+                  "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False}
               }
-          }
+              req = yt.videos().insert(part="snippet,status", body=body, media_body=MediaFileUpload(filepath, mimetype="video/mp4", resumable=True))
+              resp = None
+              while resp is None:
+                  _, resp = req.next_chunk()
+              return resp["id"]
 
-          for idx in orden:
-              try:
-                  print(f"🔄 Probando subida con Credencial #{idx} -> Título: '{titulo}'")
-                  creds = get_creds(idx)
-                  if not creds:
-                      continue
-                  yt = build('youtube', 'v3', credentials=creds)
-                  req = yt.videos().insert(
-                      part='snippet,status',
-                      body=body,
-                      media_body=MediaFileUpload('output.mp4', mimetype='video/mp4', resumable=True)
-                  )
-                  resp = None
-                  while resp is None:
-                      _, resp = req.next_chunk()
-                  open('video_id.txt','w').write(resp['id'])
-                  print(f"✅ PUBLICADO CON ÉXITO (Credencial #{idx}): https://youtube.com/shorts/{resp['id']}")
-                  sys.exit(0)
-              except HttpError as e:
-                  err_txt = e.content.decode('utf-8', errors='ignore')
-                  print(f"❌ HttpError en Credencial #{idx}: {err_txt[:250]}")
-                  continue
-              except Exception as e:
-                  print(f"❌ Error general en Credencial #{idx}: {e}")
-                  continue
+          tags_base = ["futbol", "boxtoboxfc", "championsleague", "laliga", "analisis", proy["protagonista"].lower()]
+          if modo == "short":
+              tags_base.append("shorts")
+              if "#Shorts" not in desc:
+                  desc += "\n\n#Shorts #Futbol #BoxToBoxFC"
 
-          print("🚨 Ninguna de las 4 credenciales pudo subir el vídeo.")
-          sys.exit(1)
-          PYTHON_YT
+          vid_id = subir_archivo("output_master.mp4", proy["titulo"], desc, tags_base)
+          print(f"✅ VÍDEO PRINCIPAL PUBLICADO (Credencial #{cred_idx}): https://youtu.be/{vid_id}")
 
-          python3 /tmp/subir_yt.py
-          if [ $? -eq 0 ]; then
-            echo "youtube_status=✅ YouTube OK" >> $GITHUB_OUTPUT
-          else
-            echo "youtube_status=❌ YouTube Falló" >> $GITHUB_OUTPUT
-          fi
+          if modo == "largo":
+              if os.path.exists("thumbnail.jpg"):
+                  try:
+                      yt.thumbnails().set(videoId=vid_id, media_body=MediaFileUpload("thumbnail.jpg", mimetype="image/jpeg")).execute()
+                      print("🖼️ Miniatura CTR aplicada al vídeo largo.")
+                  except Exception as e:
+                      print(f"⚠️ No se pudo subir miniatura (verifica canal por SMS si falta): {e}")
 
-      - name: "🧠 Actualizar memoria (Equipos + 250 IDs de Pexels sin repetir)"
+              if os.path.exists("teaser_short.mp4") and os.path.getsize("teaser_short.mp4") > 20000:
+                  short_tit = f"{proy['miniatura_texto'].title()} 🤯 #Shorts"
+                  short_desc = f"Mira el reportaje completo aquí 👉 https://youtu.be/{vid_id}\n\n#Shorts #Futbol #BoxToBoxFC"
+                  sid = subir_archivo("teaser_short.mp4", short_tit, short_desc, tags_base + ["shorts"])
+                  print(f"✅ AUTO-CLIPPER SHORT PUBLICADO: https://youtube.com/shorts/{sid}")
+          PYTHON_PUB
+
+          python3 /tmp/publicar_yt.py
+
+      - name: "🧠 Actualizar memoria anti-repetición (45 temas + 300 IDs Pexels)"
         if: always()
-        env:
-          EQUIPO_USADO: ${{ github.event.client_payload.equipo_usado }}
         run: |
           touch ultimos_equipos.txt ultimos_pexels_ids.txt
-          if [ -n "$EQUIPO_USADO" ]; then
-            IFS=',' read -ra EQUIPOS_ARR <<< "$EQUIPO_USADO"
-            for eq in "${EQUIPOS_ARR[@]}"; do echo "$eq" >> ultimos_equipos.txt; done
-            tail -n 32 ultimos_equipos.txt > ultimos_equipos_tmp.txt
-            mv ultimos_equipos_tmp.txt ultimos_equipos.txt
+          if [ -f "proyecto_editorial.json" ]; then
+            TEMA_ID=$(python3 -c "import json; print(json.load(open('proyecto_editorial.json')).get('id_tema',''))")
+            if [ -n "$TEMA_ID" ]; then
+              echo "$TEMA_ID" >> ultimos_equipos.txt
+              awk '!seen[$0]++' ultimos_equipos.txt | tail -n 45 > ultimos_equipos_tmp.txt
+              mv ultimos_equipos_tmp.txt ultimos_equipos.txt
+            fi
           fi
           if [ -s "nuevos_pexels_ids.txt" ]; then
             cat nuevos_pexels_ids.txt >> ultimos_pexels_ids.txt
-            awk '!seen[$0]++' ultimos_pexels_ids.txt | tail -n 250 > ultimos_pexels_tmp.txt
+            awk '!seen[$0]++' ultimos_pexels_ids.txt | tail -n 300 > ultimos_pexels_tmp.txt
             mv ultimos_pexels_tmp.txt ultimos_pexels_ids.txt
           fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add ultimos_equipos.txt ultimos_pexels_ids.txt
-          git commit -m "Memoria: $EQUIPO_USADO + Pexels IDs" || echo "Sin cambios"
+          git commit -m "Memoria editorial v60.0" || echo "Sin cambios"
           git pull --rebase origin main 2>/dev/null || true
           git push || echo "Push fallido"
