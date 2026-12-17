@@ -1,12 +1,12 @@
 # ==============================================================================
-# ⚽ BOX TO BOX FC - PRO MONETIZATION ENGINE v63.0
-# - Documentales Largos 5:30-6:30 min (6 Capítulos con datos y gráficos únicos)
-# - Shorts Virales 35-40s + Auto-Clipper + Miniaturas CTR 1280x720
-# - 10 Módulos Motion Graphics 30fps (Radar, Red de Pases, Pizarra, xG, etc.)
-# - Subtítulos WordBoundary 0% erratas + Sound Design Documental (-14 LUFS)
+# ⚽ BOX TO BOX FC - PRO MONETIZATION ENGINE v63.1
+# - Fix crítico: Audio mix corrigiendo [0:a] asplit (VOZ REAL + Sidechain real)
+# - Narrador Dopamínico GRATIS: Prosodia por frase + Jump-cut NumPy + EQ Radio
+# - 4 Voces Neurales seleccionables en workflow_dispatch + Verificador RMS
+# - Fixes visuales: Aro KPI, Pizarra táctica, Quote Card wrap + Pexels estricto
 # ==============================================================================
 
-name: "Box to Box FC - Pro Engine v63.0"
+name: "Box to Box FC - Pro Engine v63.1"
 
 concurrency:
   group: render-b2b-v63
@@ -30,11 +30,21 @@ on:
       modo:
         description: "Formato a producir"
         required: true
-        default: "largo"
+        default: "short"
         type: choice
         options:
           - short
           - largo
+      voz:
+        description: "Voz neural del narrador (100% gratis)"
+        required: false
+        default: "es-ES-AlvaroNeural"
+        type: choice
+        options:
+          - es-ES-AlvaroNeural
+          - es-MX-JorgeNeural
+          - es-US-AlonsoNeural
+          - es-AR-TomasNeural
 
 permissions:
   contents: write
@@ -67,9 +77,9 @@ jobs:
             echo "FONT_NAME=Bebas Neue" >> $GITHUB_ENV
           fi
           fc-cache -fv "$HOME/.fonts" >/dev/null 2>&1 || true
-          python3 -m pip install --quiet edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow --break-system-packages 2>/dev/null || python3 -m pip install --quiet edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow
+          python3 -m pip install --quiet --upgrade edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow --break-system-packages 2>/dev/null || python3 -m pip install --quiet --upgrade edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow
 
-      - name: "🧠 Cerebro Editorial IA (6 Capítulos Únicos + Datos por Capítulo)"
+      - name: "🧠 Cerebro Editorial IA (Guion Dopamínico + 6 Capítulos Únicos)"
         timeout-minutes: 8
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
@@ -162,7 +172,7 @@ jobs:
                       {"num": 42, "unit": "% POSESIÓN MEDIA", "min": 18, "tac": "BLOQUE BAJO", "f1": "4-4-2", "f2": "4-3-3", "ley": "CEDER EL BALÓN PARA DOMINAR EL ESPACIO"},
                       {"num": 6, "unit": "SEGUNDOS AL GOL", "min": 52, "tac": "CONTRA VERTICAL", "f1": "4-4-2", "f2": "4-2-3-1", "ley": "PRIMER PASE SIEMPRE HACIA ADELANTE"},
                       {"num": 24, "unit": "GOLES DE VARDY", "min": 67, "tac": "RUPTURA AL ESPACIO", "f1": "4-4-2", "f2": "3-5-2", "ley": "ATACAR LA ESPALDA DEL CENTRAL LENTO"},
-                      {"num": 15, "unit": "PORTERÍAS A CERO", "min": 79, "tac": "DENSIDAD CENTRAL", "f1": "4-4-2", "f2": "4-3-3", "ley": "CERRAR EL CARRIL INTERIOR OBLIGANDO A CENTRAR"},
+                      {"num": 15, "unit": "PORTERÍAS A CERO", "min": 79, "tac": "DENSIDAD CENTRAL", "f1": "4-4-2", "f2": "4-3-3", "ley": "CERRAR EL CARRIL INTERIOR"},
                       {"num": 81, "unit": "PUNTOS EN PREMIER", "min": 85, "tac": "TRANSICIÓN LETAL", "f1": "4-4-2", "f2": "4-2-3-1", "ley": "LA EFICACIA VALE MÁS QUE MIL PASES"},
                       {"num": 5000, "unit": "CUOTA HISTÓRICA", "min": 90, "tac": "IDENTIDAD INNEGOCIABLE", "f1": "4-4-2", "f2": "4-3-3", "ley": "UN PLAN SIMPLE EJECUTADO AL 100%"}
                   ]
@@ -171,72 +181,72 @@ jobs:
                   "id": "madrid_22", "protagonista": "REAL MADRID 2022",
                   "contexto": "Remontó a PSG, Chelsea y Manchester City marcando 2 goles en 90 segundos cuando tenía solo un 1% de probabilidad en el minuto 89.",
                   "stats": [
-                      {"num": 90, "unit": "SEGUNDOS LETALES", "min": 89, "tac": "CAOS VERTICAL", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "ACELERAR CUANDO EL RIVAL SE CREE CLASIFICADO"},
+                      {"num": 90, "unit": "SEGUNDOS LETALES", "min": 89, "tac": "CAOS VERTICAL", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "ACELERAR CUANDO EL RIVAL SE CONFÍA"},
                       {"num": 1, "unit": "% PROBABILIDAD MIN 89", "min": 90, "tac": "PRESIÓN TOTAL", "f1": "4-2-4", "f2": "4-5-1", "ley": "HUNDIR AL RIVAL EN SU PROPIA ÁREA"},
                       {"num": 15, "unit": "GOLES DE BENZEMA", "min": 61, "tac": "APOYO Y RUPTURA", "f1": "4-3-3", "f2": "4-3-3", "ley": "EL NUEVE QUE CONECTA TODO EL ATAQUE"},
-                      {"num": 59, "unit": "PARADAS DE COURTOIS", "min": 44, "tac": "RESISTENCIA EN ÁREA", "f1": "4-3-3", "f2": "3-4-3", "ley": "SOBREVIVIR AL ASEDIO PARA GOLPEAR DESPUÉS"},
-                      {"num": 17, "unit": "MINUTOS DE LOCURA", "min": 76, "tac": "CAMBIOS DE RITMO", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "PIERNAS FRESCAS CONTRA DEFENSAS FATIGADAS"},
-                      {"num": 14, "unit": "COPAS DE EUROPA", "min": 90, "tac": "MENTALIDAD DE ÉLITE", "f1": "4-3-3", "f2": "4-3-3", "ley": "EL CONTROL EMOCIONAL DECIDE ELIMINATORIAS"}
+                      {"num": 59, "unit": "PARADAS DE COURTOIS", "min": 44, "tac": "RESISTENCIA EN ÁREA", "f1": "4-3-3", "f2": "3-4-3", "ley": "SOBREVIVIR AL ASEDIO PARA GOLPEAR"},
+                      {"num": 17, "unit": "MINUTOS DE LOCURA", "min": 76, "tac": "CAMBIOS DE RITMO", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "PIERNAS FRESCAS CONTRA DEFENSAS ROTAS"},
+                      {"num": 14, "unit": "COPAS DE EUROPA", "min": 90, "tac": "MENTALIDAD DE ÉLITE", "f1": "4-3-3", "f2": "4-3-3", "ley": "CONTROL EMOCIONAL EN ELIMINATORIAS"}
                   ]
               },
               {
                   "id": "brasil_1_7", "protagonista": "MINEIRAZO 1-7",
                   "contexto": "Alemania marcó 4 goles en exactamente 6 minutos a Brasil en semifinales del Mundial 2014 aprovechando el hueco entre centrales y mediocentros.",
                   "stats": [
-                      {"num": 6, "unit": "MINUTOS DE COLAPSO", "min": 23, "tac": "PRESIÓN ALTA", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "CASTIGAR CADA PÉRDIDA EN SALIDA DE BALÓN"},
-                      {"num": 4, "unit": "GOLES EN 360 SEGUNDOS", "min": 26, "tac": "INTERVALO CENTRAL", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "EL HUECO ENTRE PIVOTE Y CENTRAL ES MORTAL"},
+                      {"num": 6, "unit": "MINUTOS DE COLAPSO", "min": 23, "tac": "PRESIÓN ALTA", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "CASTIGAR CADA PÉRDIDA EN SALIDA"},
+                      {"num": 4, "unit": "GOLES EN 360 SEGUNDOS", "min": 26, "tac": "INTERVALO CENTRAL", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "EL HUECO ENTRE PIVOTE Y CENTRAL MATA"},
                       {"num": 30, "unit": "METROS SIN COBERTURA", "min": 29, "tac": "SOBRECARGA INTERIOR", "f1": "4-3-3", "f2": "4-2-4", "ley": "DESORDENAR LA DEFENSA CON MOVILIDAD"},
                       {"num": 7, "unit": "GOLES EN SEMIFINAL", "min": 69, "tac": "PASE ATRÁS AL ÁREA", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "EL PASE DE LA MUERTE SUPERA AL PORTERO"},
                       {"num": 78, "unit": "% PRECISIÓN EN ÁREA", "min": 79, "tac": "PAUSA EN EL REMATE", "f1": "4-3-3", "f2": "4-4-2", "ley": "UN PASE EXTRA ASEGURA EL GOL"},
-                      {"num": 1, "unit": "LECCIÓN HISTÓRICA", "min": 90, "tac": "EQUILIBRIO TÁCTICO", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "ATACAR SIN VIGILANCIAS ES SUICIDIO TÁCTICO"}
+                      {"num": 1, "unit": "LECCIÓN HISTÓRICA", "min": 90, "tac": "EQUILIBRIO TÁCTICO", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "ATACAR SIN VIGILANCIAS ES SUICIDIO"}
                   ]
               },
               {
                   "id": "chelsea_15", "protagonista": "CHELSEA 2004-05",
                   "contexto": "El Chelsea de Mourinho encajó solo 15 goles en 38 partidos de Premier League sumando 25 porterías a cero y 95 puntos.",
                   "stats": [
-                      {"num": 15, "unit": "GOLES EN 38 PARTIDOS", "min": 14, "tac": "CERROJO 4-3-3", "f1": "4-3-3", "f2": "4-4-2", "ley": "PROTEGER EL CARRIL CENTRAL POR ENCIMA DE TODO"},
-                      {"num": 25, "unit": "PORTERÍAS A CERO", "min": 38, "tac": "ANCLA MAKÉLÉLÉ", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "EL PIVOTE POSICIONAL EQUILIBRA TODO EL EQUIPO"},
-                      {"num": 95, "unit": "PUNTOS EN LIGA", "min": 63, "tac": "TRANSICIÓN EXTREMOS", "f1": "4-3-3", "f2": "4-4-2", "ley": "ROBAR JUNTO Y SALIR POR BANDA EN DOS TOQUES"},
-                      {"num": 0, "unit": "DERROTAS EN CASA", "min": 74, "tac": "BASCULACIÓN CORTA", "f1": "4-3-3", "f2": "4-3-3", "ley": "MENOS DE 25 METROS ENTRE DEFENSA Y DELANTERA"},
-                      {"num": 22, "unit": "GOLES DE LAMPARD", "min": 81, "tac": "LLEGADA SEGUNDA LÍNEA", "f1": "4-3-3", "f2": "4-5-1", "ley": "EL INTERIOR QUE LLEGA SIN MARCA DECIDE PARTIDOS"},
-                      {"num": 39, "unit": "GOLES POR JORNADA", "min": 90, "tac": "SOLIDEZ CAMPEONA", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "LAS LIGAS SE GANAN DESDE LA SEGURIDAD DEFENSIVA"}
+                      {"num": 15, "unit": "GOLES EN 38 PARTIDOS", "min": 14, "tac": "CERROJO 4-3-3", "f1": "4-3-3", "f2": "4-4-2", "ley": "PROTEGER EL CARRIL CENTRAL SIEMPRE"},
+                      {"num": 25, "unit": "PORTERÍAS A CERO", "min": 38, "tac": "ANCLA MAKÉLÉLÉ", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "EL PIVOTE EQUILIBRA TODO EL EQUIPO"},
+                      {"num": 95, "unit": "PUNTOS EN LIGA", "min": 63, "tac": "TRANSICIÓN EXTREMOS", "f1": "4-3-3", "f2": "4-4-2", "ley": "ROBAR JUNTO Y SALIR EN DOS TOQUES"},
+                      {"num": 0, "unit": "DERROTAS EN CASA", "min": 74, "tac": "BASCULACIÓN CORTA", "f1": "4-3-3", "f2": "4-3-3", "ley": "MENOS DE 25 METROS ENTRE LÍNEAS"},
+                      {"num": 22, "unit": "GOLES DE LAMPARD", "min": 81, "tac": "SEGUNDA LÍNEA", "f1": "4-3-3", "f2": "4-5-1", "ley": "LLEGAR SIN MARCA DECIDE PARTIDOS"},
+                      {"num": 39, "unit": "CENTÉSIMAS POR PARTIDO", "min": 90, "tac": "SOLIDEZ CAMPEONA", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "LAS LIGAS SE GANAN DEFENDIENDO BIEN"}
                   ]
               },
               {
                   "id": "arsenal_49", "protagonista": "ARSENAL INVENCIBLE",
                   "contexto": "Completó toda la Premier League 2003-04 sin perder ni un solo partido encadenando 49 jornadas seguidas invicto.",
                   "stats": [
-                      {"num": 49, "unit": "PARTIDOS INVICTO", "min": 33, "tac": "VELOCIDAD AL ESPACIO", "f1": "4-4-2", "f2": "4-2-3-1", "ley": "COMBINAR AL PRIMER TOQUE ACELERA EL JUEGO"},
-                      {"num": 30, "unit": "GOLES DE HENRY", "min": 56, "tac": "CAÍDA A BANDA IZQUIERDA", "f1": "4-4-2", "f2": "4-4-2", "ley": "EL DELANTERO QUE ARRASTRA AL CENTRAL CREA PASILLOS"},
-                      {"num": 38, "unit": "JORNADAS SIN CAER", "min": 72, "tac": "DOBLE PIVOTE VIEIRA", "f1": "4-4-2", "f2": "4-3-3", "ley": "POTENCIA FÍSICA Y TÉCNICA EN LA MEDULAR"},
-                      {"num": 73, "unit": "GOLES A FAVOR", "min": 48, "tac": "ASOCIACIÓN PIRÈS", "f1": "4-4-2", "f2": "4-5-1", "ley": "EL FALSO EXTREMO GENERA SUPERIORIDAD INTERIOR"},
-                      {"num": 26, "unit": "GOLES EN CONTRA", "min": 84, "tac": "TRANSICIÓN DEFENSIVA", "f1": "4-4-2", "f2": "4-3-3", "ley": "REPLEGAR RÁPIDO TRAS PÉRDIDA EVITA CONTRAS"},
-                      {"num": 1, "unit": "TROFEO DE ORO", "min": 90, "tac": "PERFECCIÓN TÁCTICA", "f1": "4-4-2", "f2": "4-2-3-1", "ley": "SINCRONÍA AUTOMÁTICA SIN NECESIDAD DE MIRAR"}
+                      {"num": 49, "unit": "PARTIDOS INVICTO", "min": 33, "tac": "VELOCIDAD AL ESPACIO", "f1": "4-4-2", "f2": "4-2-3-1", "ley": "COMBINAR AL PRIMER TOQUE ACELERA TODO"},
+                      {"num": 30, "unit": "GOLES DE HENRY", "min": 56, "tac": "CAÍDA A BANDA", "f1": "4-4-2", "f2": "4-4-2", "ley": "ARRASTRAR AL CENTRAL CREA PASILLOS"},
+                      {"num": 38, "unit": "JORNADAS SIN CAER", "min": 72, "tac": "DOBLE PIVOTE VIEIRA", "f1": "4-4-2", "f2": "4-3-3", "ley": "POTENCIA Y TÉCNICA EN LA MEDULAR"},
+                      {"num": 73, "unit": "GOLES A FAVOR", "min": 48, "tac": "ASOCIACIÓN PIRÈS", "f1": "4-4-2", "f2": "4-5-1", "ley": "EL FALSO EXTREMO CREA SUPERIORIDAD"},
+                      {"num": 26, "unit": "GOLES EN CONTRA", "min": 84, "tac": "TRANSICIÓN DEFENSIVA", "f1": "4-4-2", "f2": "4-3-3", "ley": "REPLEGAR RÁPIDO EVITA CONTRAS"},
+                      {"num": 1, "unit": "TROFEO DE ORO", "min": 90, "tac": "PERFECCIÓN TÁCTICA", "f1": "4-4-2", "f2": "4-2-3-1", "ley": "SINCRONÍA AUTOMÁTICA SIN MIRAR"}
                   ]
               },
               {
                   "id": "milan_58", "protagonista": "AC MILAN INVENCIBLE",
                   "contexto": "Encadenó 58 jornadas seguidas de Serie A sin perder revolucionando el fútbol con su trampa del fuera de juego y línea adelantada.",
                   "stats": [
-                      {"num": 58, "unit": "JORNADAS SIN PERDER", "min": 21, "tac": "LÍNEA ADELANTADA", "f1": "4-4-2", "f2": "3-5-2", "ley": "ACHICAR ESPACIOS ASFIXIA AL RIVAL EN 25 METROS"},
-                      {"num": 14, "unit": "METROS ENTRE LÍNEAS", "min": 47, "tac": "TRAMPA FUERA DE JUEGO", "f1": "4-4-2", "f2": "4-3-3", "ley": "COORDINACIÓN MILIMÉTRICA DE LOS CUATRO DEFENSAS"},
-                      {"num": 21, "unit": "GOLES EN CONTRA", "min": 65, "tac": "PRESIÓN SIN BALÓN", "f1": "4-4-2", "f2": "4-4-2", "ley": "DEFENDER HACIA ADELANTE EN LUGAR DE RETROCEDER"},
-                      {"num": 74, "unit": "GOLES ANOTADOS", "min": 77, "tac": "AMPLITUD DE BANDAS", "f1": "4-4-2", "f2": "5-3-2", "ley": "SUPERIORIDAD NUMÉRICA EN CADA ZONA DEL CAMPO"},
-                      {"num": 3, "unit": "AÑOS DE DOMINIO", "min": 83, "tac": "REVOLUCIÓN TÁCTICA", "f1": "4-4-2", "f2": "4-2-3-1", "ley": "CAMBIAR LAS REGLAS DEL ESPACIO EN EL FÚTBOL"},
-                      {"num": 100, "unit": "% INTENSIDAD COLECTIVA", "min": 90, "tac": "BLOQUE COMPACTO", "f1": "4-4-2", "f2": "4-3-3", "ley": "TODOS ATACAN Y TODOS DEFIENDEN AL MISMO TIEMPO"}
+                      {"num": 58, "unit": "JORNADAS SIN PERDER", "min": 21, "tac": "LÍNEA ADELANTADA", "f1": "4-4-2", "f2": "3-5-2", "ley": "ASFIXIAR AL RIVAL EN 25 METROS"},
+                      {"num": 14, "unit": "METROS ENTRE LÍNEAS", "min": 47, "tac": "FUERA DE JUEGO", "f1": "4-4-2", "f2": "4-3-3", "ley": "COORDINACIÓN MILIMÉTRICA ATRÁS"},
+                      {"num": 21, "unit": "GOLES EN CONTRA", "min": 65, "tac": "PRESIÓN SIN BALÓN", "f1": "4-4-2", "f2": "4-4-2", "ley": "DEFENDER HACIA ADELANTE SIEMPRE"},
+                      {"num": 74, "unit": "GOLES ANOTADOS", "min": 77, "tac": "AMPLITUD DE BANDAS", "f1": "4-4-2", "f2": "5-3-2", "ley": "SUPERIORIDAD EN CADA ZONA"},
+                      {"num": 3, "unit": "AÑOS DE DOMINIO", "min": 83, "tac": "REVOLUCIÓN TÁCTICA", "f1": "4-4-2", "f2": "4-2-3-1", "ley": "CAMBIAR LAS REGLAS DEL ESPACIO"},
+                      {"num": 100, "unit": "% INTENSIDAD", "min": 90, "tac": "BLOQUE COMPACTO", "f1": "4-4-2", "f2": "4-3-3", "ley": "TODOS ATACAN Y DEFIENDEN A LA VEZ"}
                   ]
               },
               {
                   "id": "tactica_posesion", "protagonista": "EL ENGAÑO DEL 70% POSESIÓN",
                   "contexto": "Tener un 70% de posesión sin profundidad horizontal aumenta un 40% las ocasiones claras concedidas al contragolpe.",
                   "stats": [
-                      {"num": 70, "unit": "% POSESIÓN ESTÉRIL", "min": 31, "tac": "PASE HORIZONTAL", "f1": "4-3-3", "f2": "5-4-1", "ley": "TENER EL BALÓN SIN PROGRESAR ES UNA TRAMPA"},
-                      {"num": 40, "unit": "% MÁS CONTRAATAQUES", "min": 55, "tac": "PÉRDIDA EN MEDULAR", "f1": "4-3-3", "f2": "4-4-2", "ley": "CADA PASE LENTO DA TIEMPO AL RIVAL A ORDENARSE"},
-                      {"num": 35, "unit": "METROS A LA ESPALDA", "min": 68, "tac": "LÍNEA DE 50 METROS", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "SIN PRESIÓN AL POSEEDOR LA DEFENSA ADELANTADA SUFRE"},
-                      {"num": 3, "unit": "PASES PARA EL GOL", "min": 74, "tac": "VERTICALIDAD PURA", "f1": "4-2-3-1", "f2": "4-3-3", "ley": "MENOS TOQUES Y MÁS VELOCIDAD ROMPEN DEFENSAS"},
-                      {"num": 45, "unit": "% GOLES AL FINAL", "min": 82, "tac": "DESGASTE FÍSICO", "f1": "4-3-3", "f2": "4-4-2", "ley": "CORRER DETRÁS DE CONTRAS AGOTA A LOS CENTRALES"},
-                      {"num": 2, "unit": "ESTILOS ENFRENTADOS", "min": 90, "tac": "CONTROL VS VERTICALIDAD", "f1": "4-3-3", "f2": "4-4-2", "ley": "EL FÚTBOL PERTENECE A QUIEN DOMINA LAS ÁREAS"}
+                      {"num": 70, "unit": "% POSESIÓN ESTÉRIL", "min": 31, "tac": "PASE HORIZONTAL", "f1": "4-3-3", "f2": "5-4-1", "ley": "DOMINAR EL BALÓN SIN AVANZAR ES TRAMPA"},
+                      {"num": 40, "unit": "% MÁS CONTRAS", "min": 55, "tac": "PÉRDIDA EN MEDULAR", "f1": "4-3-3", "f2": "4-4-2", "ley": "EL PASE LENTO ORDENA AL RIVAL"},
+                      {"num": 35, "unit": "METROS A LA ESPALDA", "min": 68, "tac": "LÍNEA DE 50 METROS", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "SIN PRESIÓN LA LÍNEA ALTA SUFRE"},
+                      {"num": 3, "unit": "PASES PARA EL GOL", "min": 74, "tac": "VERTICALIDAD PURA", "f1": "4-2-3-1", "f2": "4-3-3", "ley": "MENOS TOQUES ROMPEN DEFENSAS"},
+                      {"num": 45, "unit": "% GOLES AL FINAL", "min": 82, "tac": "DESGASTE FÍSICO", "f1": "4-3-3", "f2": "4-4-2", "ley": "CORRER ATRÁS AGOTA A LOS CENTRALES"},
+                      {"num": 2, "unit": "ESTILOS OPUESTOS", "min": 90, "tac": "CONTROL VS VERTICAL", "f1": "4-3-3", "f2": "4-4-2", "ley": "GANA QUIEN DOMINA LAS DOS ÁREAS"}
                   ]
               }
           ]
@@ -275,7 +285,7 @@ jobs:
                           res = requests.post(
                               "https://api.groq.com/openai/v1/chat/completions",
                               headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                              json={"model": mod, "messages": [{"role": "user", "content": prompt}], "temperature": 0.75, "max_tokens": max_tok},
+                              json={"model": mod, "messages": [{"role": "user", "content": prompt}], "temperature": 0.78, "max_tokens": max_tok},
                               timeout=55
                           )
                           if res.status_code == 200:
@@ -295,33 +305,37 @@ jobs:
 
           if modo == 'short':
               prompt = "\n".join([
-                  "Eres director creativo de YouTube Shorts de fútbol (estilo Tifo Football + edición viral de alta retención).",
+                  "Eres director creativo y narrador viral de YouTube Shorts de fútbol (máxima retención y energía dopamínica).",
                   "TEMA: " + elegido['contexto'],
-                  "Guion de 115-130 palabras (36-40 segundos). Empieza en el segundo 0 con un dato explosivo sin saludos.",
-                  "Cierra con una pregunta polémica que obligue a comentar.",
+                  "REGLAS DE VOZ DOPAMÍNICA:",
+                  "- Guion de 115-130 palabras (34-39 segundos).",
+                  "- Frases CORTAS, punchy y con ritmo rápido (usa signos de exclamación ! y preguntas retóricas ? para forzar entonación fuerte en la voz).",
+                  "- Segundo 0: abre con un gancho brutal sin saludos ni rodeos.",
+                  "- Cierre: pregunta polémica directa que obligue a comentar.",
                   "RESPONDE SOLO CON ESTAS ETIQUETAS:",
                   "[TITULO] Titular máximo 55 caracteres + 1 emoji",
                   "[DESCRIPCION] Pregunta + #Futbol #Shorts #BoxToBoxFC",
-                  "[GUION] Texto del locutor en español natural.",
+                  "[GUION] Texto del locutor en español natural con energía.",
                   "[FIN]"
               ])
           else:
               prompt = "\n".join([
-                  "Eres director y guionista de documentales tácticos de fútbol en YouTube (estilo Tifo Football / The Athletic / Movistar+).",
+                  "Eres director y guionista de documentales tácticos de fútbol en YouTube con ritmo ágil y alta retención (estilo Tifo Football / The Athletic / Movistar+).",
                   "TEMA CENTRAL: " + elegido['protagonista'] + " — " + elegido['contexto'],
                   "",
-                  "OBJETIVO: Escribir un documental atrapante de entre 920 y 1050 palabras (5:30 a 6:15 minutos) dividido en 6 CAPÍTULOS distintos, con datos reales, nombres propios, movimientos tácticos y ritmo televisivo (sin repetir ideas entre capítulos).",
+                  "OBJETIVO: Escribir un documental atrapante de entre 920 y 1050 palabras (5:30 a 6:15 minutos) dividido en 6 CAPÍTULOS distintos.",
+                  "REGLA DE LOCUCIÓN DOPAMÍNICA: Usa frases cortas y variadas, preguntas retóricas (?) y golpes de énfasis (!) en cada capítulo para que el narrador entone con energía real, nunca en tono robótico.",
                   "",
                   "RESPONDE SOLO CON ESTAS ETIQUETAS EXACTAS:",
                   "[TITULO] Título de documental de Alto CTR (máximo 65 caracteres)",
                   "[MINIATURA_TEXTO] 3 PALABRAS EN MAYÚSCULAS PARA PORTADA",
                   "[DESCRIPCION] Resumen atractivo de 3 líneas + #Futbol #Documental #Tactica",
                   "[CAP1_TITULO] Título corto Capítulo 1",
-                  "[CAP1_DATO] Número entero clave Cap 1 (ej: 15)",
-                  "[CAP1_UNIDAD] 2-3 palabras MAYÚSCULAS Cap 1 (ej: GOLES ENCAJADOS)",
+                  "[CAP1_DATO] Número entero clave Cap 1",
+                  "[CAP1_UNIDAD] 2-3 palabras MAYÚSCULAS Cap 1",
                   "[CAP1_MINUTO] Minuto clave 1-90 Cap 1",
                   "[CAP1_TACTICA] 2 palabras MAYÚSCULAS Cap 1",
-                  "[CAP1_LEY] Frase táctica corta en MAYÚSCULAS Cap 1 (máx 42 caracteres)",
+                  "[CAP1_LEY] Frase táctica corta en MAYÚSCULAS Cap 1 (máx 40 caracteres)",
                   "[CAP1_TEXTO] Narración Capítulo 1 (155-175 palabras)",
                   "[CAP2_TITULO] Título corto Capítulo 2",
                   "[CAP2_DATO] Número entero clave Cap 2",
@@ -383,10 +397,11 @@ jobs:
               guion = extract_tag(raw_ai, "GUION")
               if len(guion) < 85:
                   guion = (
-                      f"{elegido['contexto']} Cuando analizas la pizarra táctica detrás de este registro, entiendes por qué los rivales colapsaron sin capacidad de reacción. "
-                      "Cada desmarque estaba diseñado para abrir pasillos interiores, atraer a los centrales y castigar cualquier pérdida en menos de seis segundos. "
-                      "Hoy muchos equipos priorizan el control horizontal por miedo a asumir riesgos, pero los datos confirman que la valentía rompe cualquier pronóstico. "
-                      "¿Crees que volveremos a ver algo así en el fútbol actual o es historia irrepetible? Te leo en comentarios."
+                      f"¡Escucha este dato brutal! {elegido['contexto']} "
+                      "¿Cómo fue posible romper así a rivales de élite? ¡Mira la pizarra! "
+                      "Cada desmarque estaba calculado para abrir pasillos interiores, arrastrar a los centrales y golpear en menos de seis segundos tras cada pérdida. "
+                      "Mientras hoy casi todos abusan del pase lento por miedo al riesgo, estos datos demuestran una verdad incómoda: ¡la valentía siempre destruye el pronóstico! "
+                      "¿Veremos algo parecido en el fútbol actual o es historia irrepetible? ¡Te leo en comentarios!"
                   )
               proyecto["capitulos"] = [{
                   "titulo": elegido['protagonista'],
@@ -400,7 +415,7 @@ jobs:
                   "La pizarra táctica por dentro",
                   "La radiografía de los datos",
                   "Transiciones y dominio de áreas",
-                  "El factor psicológico y físico",
+                  "El punto de quiebre mental",
                   "El legado en el fútbol moderno"
               ]
               for i in range(1, 7):
@@ -424,27 +439,60 @@ jobs:
                   fallbacks = [
                       (
                           "El origen del fenómeno",
-                          f"{elegido['contexto']} Para comprender por qué el caso de {proyecto['protagonista']} marcó un antes y un después en la historia del fútbol europeo hay que analizar el contexto competitivo en el que apareció. Ningún cuerpo técnico estaba preparado para responder a una propuesta tan precisa en la ocupación de los espacios y en la velocidad de ejecución. Mientras la mayoría de los equipos de élite necesitaban quince o veinte pases para pisar el último tercio del campo, este bloque transformaba cada recuperación en una amenaza real en apenas tres intervenciones. La clave no residía únicamente en el talento individual de sus futbolistas, sino en una sincronización colectiva trabajada al milímetro durante meses. Cada jugador sabía exactamente qué pasillo debía ocupar cuando el balón superaba la primera línea de presión, generando superioridades numéricas constantes en zonas donde los defensores rivales dudaban entre saltar a presionar o proteger su espalda."
+                          f"¡Presta mucha atención a esta historia! {elegido['contexto']} "
+                          f"¿Por qué el caso de {proyecto['protagonista']} cambió para siempre el fútbol europeo? ¡No fue suerte! "
+                          "En aquel momento, casi ningún cuerpo técnico sabía responder a una propuesta tan agresiva en el uso del espacio y del ritmo. "
+                          "Mientras la mayoría necesitaba quince pases para pisar el último tercio, ¡este bloque generaba peligro real en solo tres toques! "
+                          "La clave no era únicamente el talento individual. Había una sincronización colectiva brutal trabajada durante meses. "
+                          "Cada futbolista sabía exactamente qué pasillo atacar en cuanto se superaba la primera línea de presión. "
+                          "El resultado era devastador: los defensores dudaban entre saltar a presionar o proteger su espalda... ¡y en esa duda llegaba el golpe!"
                       ),
                       (
                           "La pizarra táctica por dentro",
-                          f"Cuando llevamos este comportamiento a la pizarra táctica bajo el principio de {s[1]['tac']}, se observa una estructura diseñada para castigar cualquier desajuste rival. En fase defensiva, las líneas se mantenían separadas por menos de veinticinco metros, cerrando por completo los carriles interiores y obligando al adversario a circular por fuera, lejos de las zonas de peligro real. En el instante exacto en que se producía el robo, dos jugadores atacaban de forma simultánea el intervalo entre el lateral y el central más cercano. Ese doble movimiento coordinado generaba un dilema imposible para la zaga contraria: si el central salía a tapar la conducción, dejaba un pasillo libre hacia el punto de penalti; si reculaba hacia su portería, concedía tiempo y espacio para el disparo frontal o el pase filtrado al segundo palo."
+                          f"¿Qué ocurría exactamente en el césped? Vamos a la pizarra con el principio de {s[1]['tac']}. "
+                          "¡Aquí está el verdadero truco! En fase defensiva, las líneas se mantenían separadas por menos de veinticinco metros. "
+                          "Eso cerraba los carriles interiores y obligaba al rival a circular por fuera, donde no hacía ningún daño. "
+                          "Pero en el instante exacto del robo, ¡todo explotaba! Dos jugadores atacaban a la vez el intervalo entre lateral y central. "
+                          "Piénsalo por un segundo: si el central salía a tapar la conducción, dejaba libre el camino al punto de penalti. "
+                          "¿Y si reculaba hacia su portería? Regalaba tiempo y espacio para el disparo frontal o el pase filtrado al segundo palo. "
+                          "Era un jaque mate posicional que dejaba sin respuesta a los mejores entrenadores del continente."
                       ),
                       (
                           "La radiografía de los datos",
-                          f"Los registros estadísticos avanzados confirman que lo ocurrido no fue producto de la casualidad ni de una racha aislada de acierto. Al analizar el rendimiento acumulado destacan cifras extraordinarias como {s[2]['num']} {s[2]['unit'].lower()}, un registro muy por encima de la media histórica de las cinco grandes ligas europeas. Pero el dato más revelador aparece cuando se estudia la calidad de las ocasiones generadas y concedidas por encuentro. La selección de zonas de remate priorizaba siempre el área pequeña y el punto de penalti, evitando disparos precipitados desde larga distancia que solo sirven para regalar la posesión. Al mismo tiempo, la disciplina posicional impedía que los rivales encontraran remates limpios en transición, reduciendo drásticamente el valor esperado de gol en contra incluso en los estadios más exigentes del continente."
+                          f"Los números no mienten. Al revisar las estadísticas avanzadas salta a la vista una cifra brutal: {s[2]['num']} {s[2]['unit'].lower()}! "
+                          "Eso está a años luz de la media histórica de las cinco grandes ligas europeas. "
+                          "¿Dónde estaba el secreto real? No solo en marcar más, sino en la calidad de cada ocasión generada. "
+                          "Priorizaban siempre el área pequeña y el punto de penalti, evitando tiros desesperados desde treinta metros que solo regalan la posesión. "
+                          "Y al mismo tiempo, la disciplina atrás impedía remates limpios en transición rival. "
+                          "El valor esperado de gol en contra se desplomaba incluso en los estadios más hostiles de Europa. "
+                          "No era una racha de acierto pasajero: ¡era un modelo diseñado para ganar por pura ventaja matemática!"
                       ),
                       (
                           "Transiciones y dominio de áreas",
-                          f"En el fútbol de máximo nivel, los partidos suelen decidirse en los cinco segundos posteriores a cada pérdida de balón, y precisamente ahí es donde este equipo construyó una ventaja competitiva abismal. Bajo la premisa de {s[3]['tac']}, los centrocampistas no retrocedían de forma desordenada, sino que orientaban al poseedor hacia la línea de banda mientras los extremos cerraban las líneas de pase interiores. Una vez recuperado el esférico, el primer toque buscaba siempre romper líneas en vertical antes de que el bloque rival pudiera recomponerse. Esta capacidad para alternar fases de pausa con aceleraciones fulgurantes convertía cada tramo del partido en una prueba de resistencia mental y física para el adversario, que terminaba cometiendo errores no forzados en zonas críticas de iniciación."
+                          f"En la élite, los partidos se rompen en los cinco segundos posteriores a cada pérdida. ¡Y ahí no tenían rival! "
+                          f"Con la consigna de {s[3]['tac']}, los centrocampistas jamás retrocedían sin orden. "
+                          "Orientaban al poseedor hacia la línea de banda mientras los extremos cerraban cualquier pase hacia el centro. "
+                          "En cuanto robaban el balón, el primer toque miraba siempre en vertical antes de que el rival pudiera colocarse. "
+                          "¿Imaginas la desesperación del equipo contrario? Alternaban pausas medidas con aceleraciones fulgurantes. "
+                          "Cada tramo del encuentro se convertía en una trampa física y mental hasta forzar errores en zonas prohibidas. "
+                          "Cuando el rival se daba cuenta del desajuste, ¡el balón ya estaba entrando en la portería!"
                       ),
                       (
-                          "El punto de quiebre físico y mental",
-                          f"A medida que avanzaba el reloj hacia el minuto {s[4]['min']}, el desgaste acumulado empezaba a abrir grietas cada vez más evidentes en el dispositivo defensivo rival. Mientras otros conjuntos bajaban su intensidad de presión en el último cuarto de hora por fatiga muscular, este bloque mantenía intacta su agresividad gracias a una gestión inteligente de los esfuerzos y a una lectura superior de los tiempos del encuentro. En esa franja decisiva, cualquier balón dividido en la medular se convertía en una ocasión manifiesta de gol. La seguridad en el plan propio provocaba que, incluso en los momentos de mayor presión ambiental, los futbolistas tomaran decisiones lúcidas bajo máxima exigencia, demostrando que la fortaleza táctica y la templanza emocional forman un binomio prácticamente imbatible."
+                          "El punto de quiebre mental",
+                          f"¡Atención al minuto {s[4]['min']}! Cuando el cronómetro llegaba a esa franja crítica, el partido cambiaba por completo. "
+                          "Otros equipos bajaban la presión en el último cuarto de hora por puro agotamiento. "
+                          "¿Pero qué hacía este bloque? ¡Mantenía intacta su agresividad! Todo gracias a una gestión inteligente de esfuerzos y lectura perfecta del ritmo. "
+                          "Cada balón dividido en el medio campo se convertía en una ocasión clara de gol. "
+                          "Además, la confianza absoluta en su plan hacía que, bajo máxima presión en la grada, tomaran decisiones frías y letales. "
+                          "Táctica y mentalidad unidas forman una mezcla imparable cuando nadie más soporta la exigencia."
                       ),
                       (
                           "El legado en el fútbol moderno",
-                          f"Hoy vivimos en una época dominada por el fútbol posicional, las salidas elaboradas desde el área pequeña y el temor a perder el balón en zonas comprometidas. Sin embargo, el legado de {proyecto['protagonista']} demuestra que la verticalidad, la valentía táctica y el dominio real de ambas áreas siguen siendo las herramientas más determinantes del deporte rey. Muchos entrenadores actuales intentan replicar estos mecanismos, pero pocos logran reunir el equilibrio exacto entre rigor defensivo y colmillo ofensivo. Ahora te lanzo la pregunta directamente a ti: ¿qué equipo del fútbol actual tiene la personalidad y la estructura necesarias para imponer un dominio así en las grandes noches europeas? Déjame tu análisis en los comentarios."
+                          f"Hoy el fútbol está obsesionado con el control posicional, las salidas lentas y el miedo a perder el balón. "
+                          f"Pero la historia de {proyecto['protagonista']} lanza un mensaje clarísimo: ¡la verticalidad, la valentía y el dominio de las áreas siguen mandando! "
+                          "Muchos entrenadores intentan copiar estos mecanismos, pero casi ninguno logra equilibrar rigor defensivo con tanta pegada ofensiva. "
+                          "Y ahora te toca mojarte a ti: ¿qué equipo actual tiene personalidad suficiente para imponer este dominio en las grandes noches europeas? "
+                          "¡Déjame tu análisis abajo en los comentarios y suscríbete para más informes tácticos cada semana!"
                       )
                   ]
                   proyecto["capitulos"] = [
@@ -459,13 +507,14 @@ jobs:
 
           python3 /tmp/cerebro.py
 
-      - name: "🎙️🎬 Motor Motion Graphics 30fps (10 Escenas Únicas) + Estadios CC0 + Audio Documental"
+      - name: "🎙️🎬 Motor Voz Dopamínica + Motion Graphics 30fps + Pexels Estricto + Mix Corregido"
         timeout-minutes: 30
         env:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          INPUT_VOZ: ${{ github.event.inputs.voz }}
         run: |
           cat << 'PYTHON_MOTION_ENGINE' > /tmp/motion_engine.py
-          import os, sys, re, json, math, wave, random, asyncio, urllib.parse, requests, subprocess
+          import os, sys, re, json, math, wave, random, asyncio, textwrap, urllib.parse, requests, subprocess
           import numpy as np
           from PIL import Image, ImageDraw, ImageFont
           import edge_tts
@@ -476,6 +525,9 @@ jobs:
           W, H = (1080, 1920) if modo == "short" else (1920, 1080)
           orientation = "portrait" if modo == "short" else "landscape"
           font_path = os.path.expanduser("~/.fonts/BebasNeue.ttf")
+
+          VOZ_PREF = (os.environ.get("INPUT_VOZ") or "").strip() or "es-ES-AlvaroNeural"
+          print(f"🎙️ Voz seleccionada: {VOZ_PREF}")
 
           PALETTES = [
               {"primary": (0, 255, 140), "accent": (255, 215, 0), "danger": (255, 65, 95), "cyan": (0, 225, 255)},
@@ -508,12 +560,27 @@ jobs:
               t = t.replace('%', ' por ciento')
               return re.sub(r'[^\w\s\.,;:\?!¡¿áéíóúÁÉÍÓÚñÑüÜ]', '', t).strip()
 
-          async def synth_chapter_edge(text_tts, out_mp3, rate):
+          def elegir_prosodia(sent, s_idx, is_short):
+              # Entonación dopamínica: gancho explosivo, exclamaciones y preguntas con curvas de pitch
+              has_excl = '!' in sent or '¡' in sent
+              has_ques = '?' in sent or '¿' in sent
+              has_num = bool(re.search(r'\d', sent))
+
+              if s_idx == 0:
+                  return ("+21%" if is_short else "+14%", "+6Hz", "+15%", 0.09)
+              if has_ques:
+                  return ("+13%" if is_short else "+10%", "+6Hz", "+12%", 0.14)
+              if has_excl or has_num:
+                  return ("+19%" if is_short else "+13%", "+5Hz", "+12%", 0.07)
+              return ("+17%" if is_short else "+11%", "+2Hz", "+8%", 0.05)
+
+          async def synth_sentence_edge(text_tts, out_mp3, voice, rate, pitch, volume):
               word_events = []
+              kwargs = {"rate": rate, "pitch": pitch, "volume": volume}
               try:
-                  comm = edge_tts.Communicate(text_tts, "es-ES-AlvaroNeural", rate=rate, pitch="-1Hz", boundary="WordBoundary")
+                  comm = edge_tts.Communicate(text_tts, voice, boundary="WordBoundary", **kwargs)
               except TypeError:
-                  comm = edge_tts.Communicate(text_tts, "es-ES-AlvaroNeural", rate=rate, pitch="-1Hz")
+                  comm = edge_tts.Communicate(text_tts, voice, **kwargs)
               with open(out_mp3, "wb") as f:
                   async for chunk in comm.stream():
                       if chunk["type"] == "audio":
@@ -526,74 +593,140 @@ jobs:
                           })
               return word_events
 
+          def leer_wav_int16(path):
+              with wave.open(path, "rb") as wf:
+                  sr_w = wf.getframerate()
+                  raw = wf.readframes(wf.getnframes())
+              return sr_w, np.frombuffer(raw, dtype=np.int16)
+
+          SR = 44100
+          master_voice_chunks = []
           capitulos_audio = []
           all_sub_words = []
           tiempo_acum = 0.0
 
           for idx, cap in enumerate(proy["capitulos"]):
-              txt_tts = prep_tts_text(cap["texto"])
-              rate = "+14%" if modo == "short" else "+6%"
-              mp3_f, wav_f = f"cap_{idx}.mp3", f"cap_{idx}.wav"
-              w_events = []
-              try:
-                  w_events = asyncio.run(synth_chapter_edge(txt_tts, mp3_f, rate))
-              except Exception:
+              cap_start = tiempo_acum
+              cap_chunks = []
+              orig_sents = [s.strip() for s in re.split(r'(?<=[.!?])\s+', cap["texto"].strip()) if re.search(r'[A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9]', s)]
+              if not orig_sents:
+                  orig_sents = [cap["texto"].strip()]
+
+              for s_idx, s_orig in enumerate(orig_sents):
+                  s_tts = prep_tts_text(s_orig)
+                  if not s_tts:
+                      continue
+                  rate, pitch, volume, gap_sec = elegir_prosodia(s_orig, s_idx, modo == "short")
+                  mp3_f, wav_f = f"c{idx}_s{s_idx}.mp3", f"c{idx}_s{s_idx}.wav"
                   w_events = []
 
-              if not os.path.exists(mp3_f) or os.path.getsize(mp3_f) < 3000:
-                  from gtts import gTTS
-                  gTTS(text=txt_tts, lang='es').save(mp3_f)
-                  w_events = []
+                  # Intento 1: prosodia dopamínica completa con voz elegida
+                  try:
+                      w_events = asyncio.run(synth_sentence_edge(s_tts, mp3_f, VOZ_PREF, rate, pitch, volume))
+                  except Exception:
+                      w_events = []
 
-              os.system(f'ffmpeg -y -i {mp3_f} -acodec pcm_s16le -ar 44100 -ac 1 {wav_f} 2>/dev/null')
-              dur_cap = float(subprocess.check_output(f'ffprobe -v quiet -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 {wav_f}', shell=True).decode().strip() or "12.0")
+                  # Intento 2: respaldo edge-tts seguro
+                  if not os.path.exists(mp3_f) or os.path.getsize(mp3_f) < 1200:
+                      try:
+                          w_events = asyncio.run(synth_sentence_edge(s_tts, mp3_f, "es-ES-AlvaroNeural", "+14%", "+0Hz", "+0%"))
+                      except Exception:
+                          w_events = []
 
-              # Alinear palabras originales limpias con los tiempos exactos
-              orig_words = [w for w in cap["texto"].split() if w.strip()]
-              if w_events and abs(len(w_events) - len(orig_words)) <= max(6, int(len(orig_words) * 0.25)):
-                  for wi, ow in enumerate(orig_words):
-                      ev = w_events[min(wi, len(w_events) - 1)]
-                      all_sub_words.append({
-                          "word": ow,
-                          "start": round(tiempo_acum + ev["start"], 3),
-                          "end": round(tiempo_acum + max(ev["end"], ev["start"] + 0.12), 3)
-                      })
-              elif w_events:
-                  for ev in w_events:
-                      if ev["word"]:
+                  # Intento 3: gTTS último recurso
+                  if not os.path.exists(mp3_f) or os.path.getsize(mp3_f) < 1200:
+                      from gtts import gTTS
+                      gTTS(text=s_tts, lang='es').save(mp3_f)
+                      w_events = []
+
+                  subprocess.run(
+                      ["ffmpeg", "-y", "-i", mp3_f, "-acodec", "pcm_s16le", "-ar", str(SR), "-ac", "1", wav_f],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True
+                  )
+                  _, data = leer_wav_int16(wav_f)
+                  if len(data) == 0:
+                      continue
+
+                  # Recorte inteligente de silencios muertos (jump-cut) con compensación exacta de subtítulos
+                  nz = np.where(np.abs(data) > 420)[0]
+                  if len(nz) > 0:
+                      i0 = max(0, int(nz[0]) - int(0.020 * SR))
+                      i1 = min(len(data), int(nz[-1]) + int(0.045 * SR))
+                      lead_sec = i0 / float(SR)
+                      trimmed = data[i0:i1]
+                  else:
+                      lead_sec = 0.0
+                      trimmed = data
+
+                  dur_s = len(trimmed) / float(SR)
+                  orig_words = [w for w in s_orig.split() if w.strip()]
+
+                  if w_events and orig_words:
+                      last_e = tiempo_acum
+                      for wi, ow in enumerate(orig_words):
+                          ev_idx = min(len(w_events) - 1, int(wi * len(w_events) / len(orig_words)))
+                          ev_nxt = min(len(w_events) - 1, int((wi + 1) * len(w_events) / len(orig_words)))
+                          st_w = max(last_e, tiempo_acum + max(0.0, w_events[ev_idx]["start"] - lead_sec))
+                          en_w = max(st_w + 0.09, tiempo_acum + max(0.09, w_events[ev_nxt]["end"] - lead_sec))
+                          en_w = min(en_w, tiempo_acum + dur_s)
+                          if en_w <= st_w:
+                              en_w = st_w + 0.08
+                          all_sub_words.append({"word": ow, "start": round(st_w, 3), "end": round(en_w, 3)})
+                          last_e = en_w
+                  elif orig_words:
+                      step = dur_s / len(orig_words)
+                      for wi, ow in enumerate(orig_words):
                           all_sub_words.append({
-                              "word": ev["word"],
-                              "start": round(tiempo_acum + ev["start"], 3),
-                              "end": round(tiempo_acum + max(ev["end"], ev["start"] + 0.12), 3)
+                              "word": ow,
+                              "start": round(tiempo_acum + wi * step, 3),
+                              "end": round(tiempo_acum + (wi + 1) * step, 3)
                           })
+
+                  gap_samples = np.zeros(int((gap_sec if modo == "short" else gap_sec + 0.05) * SR), dtype=np.int16)
+                  cap_chunks.append(trimmed)
+                  cap_chunks.append(gap_samples)
+                  tiempo_acum += (len(trimmed) + len(gap_samples)) / float(SR)
+
+              if cap_chunks:
+                  cap_arr = np.concatenate(cap_chunks)
+                  master_voice_chunks.append(cap_arr)
+                  dur_cap = len(cap_arr) / float(SR)
+                  # Pausa breve entre capítulos en vídeos largos
+                  if modo == "largo" and idx < len(proy["capitulos"]) - 1:
+                      inter = np.zeros(int(0.28 * SR), dtype=np.int16)
+                      master_voice_chunks.append(inter)
+                      tiempo_acum += 0.28
               else:
-                  step = dur_cap / max(1, len(orig_words))
-                  for wi, ow in enumerate(orig_words):
-                      all_sub_words.append({
-                          "word": ow,
-                          "start": round(tiempo_acum + wi * step, 3),
-                          "end": round(tiempo_acum + (wi + 1) * step, 3)
-                      })
+                  dur_cap = 0.0
 
               capitulos_audio.append({
                   "idx": idx,
                   "titulo": cap["titulo"],
-                  "wav": wav_f,
-                  "start": round(tiempo_acum, 2),
-                  "end": round(tiempo_acum + dur_cap, 2),
+                  "start": round(cap_start, 2),
+                  "end": round(cap_start + dur_cap, 2),
                   "dur": round(dur_cap, 2),
                   "stats": cap.get("stats", [])
               })
-              tiempo_acum += dur_cap
 
-          with open("wav_list.txt", "w") as f:
-              for c in capitulos_audio:
-                  f.write(f"file '{c['wav']}'\n")
-          os.system("ffmpeg -y -f concat -safe 0 -i wav_list.txt -c copy voice_master.wav 2>/dev/null")
-          total_dur = max(5.0, round(tiempo_acum, 2))
-          print(f"🎙️ Locución exacta lista: {total_dur}s ({len(all_sub_words)} palabras sincronizadas)")
+          if not master_voice_chunks:
+              print("❌ ERROR: No se generó audio de voz.")
+              sys.exit(1)
 
-          # 2. Descarga masiva de estadios CC0 100% Fútbol (hasta 18 clips únicos)
+          voice_arr = np.concatenate(master_voice_chunks)
+          with wave.open("voice_master.wav", "w") as wf:
+              wf.setnchannels(1)
+              wf.setsampwidth(2)
+              wf.setframerate(SR)
+              wf.writeframes(voice_arr.tobytes())
+
+          voice_rms = float(np.sqrt(np.mean((voice_arr.astype(np.float32) / 32768.0) ** 2)))
+          total_dur = max(5.0, round(len(voice_arr) / float(SR), 2))
+          print(f"🎙️ Locución dopamínica lista: {total_dur}s | {len(all_sub_words)} palabras | RMS voz: {voice_rms:.4f}")
+          if voice_rms < 0.005:
+              print("❌ ERROR CRÍTICO: La pista de voz salió muda.")
+              sys.exit(1)
+
+          # 2. Descarga estricta de estadios CC0 100% Fútbol (adiós balones de jardín / parking)
           pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
           used_ids = set(open("ultimos_pexels_ids.txt").read().splitlines()) if os.path.exists("ultimos_pexels_ids.txt") else set()
           new_ids = []
@@ -603,16 +736,19 @@ jobs:
               'baseball', 'diamond', 'american-football', 'rugby', 'cricket', 'hockey', 'basketball',
               'tennis', 'golf', 'kid', 'kids', 'child', 'boy', 'girl', 'woman', 'female', 'youth',
               'cone', 'drill', 'indoor', 'gym', 'parking', 'street', 'beach', 'freestyle', 'juggling',
-              'office', 'bar', 'party', 'track'
+              'office', 'bar', 'party', 'track', 'argentina', 'brazil', 'chair', 'backyard', 'park',
+              'rooftop', 'cars', 'car', 'shoe', 'feet', 'leg', 'hands', 'toy', 'mini', '5-a-side',
+              'futsal', 'amateur', 'training', 'workout', 'fitness', 'close-up', 'closeup', 'lawn',
+              'table', 'ball-on', 'soccer-ball-on', 'home', 'garden'
           ]
 
           target_px = 6 if modo == "short" else 18
           if pexels_key:
               queries = [
-                  "soccer pitch stadium night", "football match stadium floodlights",
-                  "soccer goal net stadium", "soccer ball stadium grass", "football stadium night lights",
-                  "soccer stadium crowd", "soccer field aerial", "football pitch grass",
-                  "soccer stadium lights", "soccer match night"
+                  "soccer stadium night lights", "football stadium crowd",
+                  "soccer stadium aerial", "football pitch stadium",
+                  "soccer stadium floodlights", "stadium crowd cheering night",
+                  "soccer goal stadium night", "football stadium lights"
               ]
               random.shuffle(queries)
               for q in queries:
@@ -630,7 +766,7 @@ jobs:
                               continue
                           if any(b in slug for b in banned_terms):
                               continue
-                          if not any(ok in slug for ok in ["soccer", "football-pitch", "football-field", "soccer-field", "goalkeeper"]):
+                          if not any(ok in slug for ok in ["stadium", "crowd", "floodlight", "arena", "soccer-pitch", "football-pitch", "goalkeeper", "tribune"]):
                               continue
                           link = next((f["link"] for f in v.get("video_files", []) if 720 <= f.get("width", 0) <= 1920 and f.get("link")), None)
                           if link:
@@ -650,9 +786,9 @@ jobs:
                       continue
 
           open("nuevos_pexels_ids.txt", "w").write("\n".join(new_ids))
-          print(f"🏟️ Clips de estadio Pexels descargados: {len(pexels_clips)}")
+          print(f"🏟️ Clips de estadio Pexels descargados (filtro estricto): {len(pexels_clips)}")
 
-          # 3. Renderizador de 10 Escenas Motion Graphics Únicas por Capítulo (30fps)
+          # 3. Renderizador Motion Graphics 30fps (geometría blindada sin textos solapados ni recortados)
           def ease_out_cubic(x):
               return 1.0 - pow(1.0 - min(1.0, max(0.0, x)), 3)
 
@@ -672,10 +808,11 @@ jobs:
               ]
               proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
+              f_small = get_font(26 if modo == "short" else 30)
               f_tag = get_font(30 if modo == "short" else 34)
-              f_title = get_font(56 if modo == "short" else 64)
-              f_huge = get_font(195 if modo == "short" else 220)
-              f_med = get_font(42 if modo == "short" else 48)
+              f_title = get_font(54 if modo == "short" else 62)
+              f_huge = get_font(180 if modo == "short" else 210)
+              f_med = get_font(40 if modo == "short" else 46)
 
               bg_base = Image.new("RGB", (W, H), (8, 12, 20))
               dbg = ImageDraw.Draw(bg_base)
@@ -684,14 +821,14 @@ jobs:
               for gy in range(0, H, 64):
                   dbg.line([(0, gy), (W, gy)], fill=(15, 22, 36), width=1)
 
-              base_cy = int(H * 0.42) if modo == "short" else int(H * 0.53)
+              base_cy = int(H * 0.43) if modo == "short" else int(H * 0.53)
               num_val = st_data.get("num", 90)
               unit_txt = st_data.get("unit", "DATO CLAVE")
               min_val = st_data.get("min", 75)
               tac_txt = st_data.get("tac", "TRANSICIÓN RÁPIDA")
               f1_txt = st_data.get("f1", "4-3-3")
               f2_txt = st_data.get("f2", "4-2-3-1")
-              ley_txt = st_data.get("ley", "DOMINAR EL ESPACIO DECIDE EL PARTIDO")
+              ley_txt = st_data.get("ley", "DOMINAR EL ESPACIO DECIDE")
 
               for f in range(total_frames):
                   t_norm = f / max(1, total_frames - 1)
@@ -705,26 +842,29 @@ jobs:
                   if scene_type == "stat_explosion":
                       prog = ease_out_cubic(t_norm * 1.45)
                       val_actual = int(round(num_val * prog))
-                      ring_r = max(40, int(205 * ease_out_back(t_norm * 1.5)))
+                      ring_r = max(40, int((185 if modo == "short" else 200) * ease_out_back(t_norm * 1.5)))
 
-                      dr.ellipse([cx - ring_r - 20, cy - ring_r - 20, cx + ring_r + 20, cy + ring_r + 20], outline=(30, 42, 68), width=16)
+                      # Etiqueta colocada muy por encima del anillo (0% solape)
+                      header_y = cy - (270 if modo == "short" else 285)
+                      draw_txt(dr, cx, header_y, f"MÉTRICA AVANZADA • BLOQUE 0{cap_idx+1}", f_tag, PAL["cyan"])
+
+                      dr.ellipse([cx - ring_r - 18, cy - ring_r - 18, cx + ring_r + 18, cy + ring_r + 18], outline=(30, 42, 68), width=16)
                       end_angle = -90 + int(340 * prog)
-                      dr.arc([cx - ring_r - 20, cy - ring_r - 20, cx + ring_r + 20, cy + ring_r + 20], start=-90, end=end_angle, fill=PAL["accent"], width=16)
+                      dr.arc([cx - ring_r - 18, cy - ring_r - 18, cx + ring_r + 18, cy + ring_r + 18], start=-90, end=end_angle, fill=PAL["accent"], width=16)
 
-                      draw_txt(dr, cx, cy - 160, f"MÉTRICA AVANZADA • BLOQUE 0{cap_idx+1}", f_tag, PAL["cyan"])
-                      draw_txt(dr, cx, cy - 12, str(val_actual), f_huge, (255, 255, 255))
-                      dr.rounded_rectangle([cx - 260, cy + 115, cx + 260, cy + 180], radius=16, fill=PAL["accent"])
-                      draw_txt(dr, cx, cy + 147, unit_txt[:22], f_med, (10, 14, 24))
+                      draw_txt(dr, cx, cy - 10, str(val_actual), f_huge, (255, 255, 255))
+                      badge_w = 290 if modo == "short" else 310
+                      dr.rounded_rectangle([cx - badge_w, cy + 128, cx + badge_w, cy + 194], radius=16, fill=PAL["accent"])
+                      draw_txt(dr, cx, cy + 161, unit_txt[:22], f_med, (10, 14, 24))
 
                   elif scene_type == "tactical_pitch":
                       pw = int(W * 0.82)
                       ph = int(H * 0.35) if modo == "short" else int(H * 0.56)
-                      px0, py0 = cx - pw // 2, cy - ph // 2 + 22
+                      px0, py0 = cx - pw // 2, cy - ph // 2 + 24
                       px1, py1 = px0 + pw, py0 + ph
 
-                      # Etiqueta limpia en cápsula por encima de la línea del campo (cero solape)
-                      dr.rounded_rectangle([cx - 320, py0 - 78, cx + 320, py0 - 20], radius=14, fill=(14, 22, 36), outline=PAL["primary"], width=2)
-                      draw_txt(dr, cx, py0 - 49, f"PIZARRA ({f1_txt})  •  {tac_txt[:18]}", f_tag, PAL["primary"])
+                      dr.rounded_rectangle([cx - 350, py0 - 80, cx + 350, py0 - 20], radius=14, fill=(14, 22, 36), outline=PAL["primary"], width=2)
+                      draw_txt(dr, cx, py0 - 50, f"PIZARRA ({f1_txt}) • {tac_txt[:16]}", f_tag, PAL["primary"])
 
                       dr.rounded_rectangle([px0, py0, px1, py1], radius=22, fill=(12, 24, 22), outline=PAL["primary"], width=4)
                       mid_y = (py0 + py1) // 2
@@ -735,11 +875,11 @@ jobs:
 
                       prog = ease_out_cubic(t_norm * 1.35)
                       shift = (cap_idx % 2) * 2 - 1
-                      zx0 = cx + 20 if shift > 0 else px0 + 30
-                      zx1 = px1 - 30 if shift > 0 else cx - 20
-                      zy0, zy1 = py0 + ph // 6 + 15, mid_y - 18
+                      zx0 = cx + 18 if shift > 0 else px0 + 24
+                      zx1 = px1 - 24 if shift > 0 else cx - 18
+                      zy0, zy1 = py0 + ph // 6 + 16, mid_y - 18
                       dr.rectangle([zx0, zy0, zx1, zy1], fill=(45, 22, 28), outline=PAL["danger"], width=2)
-                      draw_txt(dr, (zx0 + zx1)//2, (zy0 + zy1)//2, "ZONA VULNERABLE", f_tag, (255, 110, 130))
+                      draw_txt(dr, (zx0 + zx1)//2, (zy0 + zy1)//2, "ESPACIO LIBRE", f_small, (255, 130, 145))
 
                       p_start = (cx - 140 * shift, mid_y + 90)
                       p_end = (cx + 150 * shift, py0 + ph // 4)
@@ -767,9 +907,9 @@ jobs:
 
                   elif scene_type == "radar_scout":
                       prog = ease_out_cubic(t_norm * 1.4)
-                      draw_txt(dr, cx, cy - 245, f"PERFIL TÁCTICO • {proy['protagonista'][:20]}", f_med, PAL["primary"])
-                      r_max = 185 if modo == "short" else 205
-                      axes = ["PRESIÓN", "VERTICALIDAD", "TRANSICIÓN", "SOLIDEZ", "EFICACIA xG", "RITMO"]
+                      draw_txt(dr, cx, cy - 265, f"PERFIL TÁCTICO • {proy['protagonista'][:20]}", f_med, PAL["primary"])
+                      r_max = 158 if modo == "short" else 200
+                      axes = ["PRESIÓN", "VERTICAL", "TRANSICIÓN", "SOLIDEZ", "xG", "RITMO"]
                       vals_team = [0.92, 0.88, 0.95, 0.90, 0.86, 0.94]
                       vals_avg = [0.55, 0.50, 0.52, 0.58, 0.49, 0.54]
 
@@ -785,8 +925,9 @@ jobs:
                           ang = -math.pi / 2 + ai * (2 * math.pi / 6)
                           ex, ey = cx + int(r_max * math.cos(ang)), cy + 15 + int(r_max * math.sin(ang))
                           dr.line([(cx, cy + 15), (ex, ey)], fill=(35, 50, 78), width=2)
-                          lx, ly = cx + int((r_max + 48) * math.cos(ang)), cy + 15 + int((r_max + 36) * math.sin(ang))
-                          draw_txt(dr, lx, ly, lbl, f_tag, (220, 230, 245))
+                          lx = cx + int((r_max + 62) * math.cos(ang))
+                          ly = cy + 15 + int((r_max + 38) * math.sin(ang))
+                          draw_txt(dr, lx, ly, lbl, f_small, (220, 230, 245))
                           vt = vals_team[(ai + cap_idx) % 6] * prog
                           va = vals_avg[(ai + cap_idx) % 6] * prog
                           pts_t.append((cx + int(r_max * vt * math.cos(ang)), cy + 15 + int(r_max * vt * math.sin(ang))))
@@ -797,7 +938,7 @@ jobs:
 
                   elif scene_type == "pass_network":
                       prog = ease_out_cubic(t_norm * 1.35)
-                      draw_txt(dr, cx, cy - 235, f"RED DE PASES PROGRESIVOS • {tac_txt[:18]}", f_med, PAL["cyan"])
+                      draw_txt(dr, cx, cy - 235, f"RED DE PASES • {tac_txt[:18]}", f_med, PAL["cyan"])
                       nodes = [
                           (cx - 260, cy + 20, "1"), (cx - 130, cy - 110, "4"), (cx - 130, cy + 140, "5"),
                           (cx - 10, cy + 15, "6"), (cx + 120, cy - 95, "8"), (cx + 120, cy + 125, "10"),
@@ -815,20 +956,26 @@ jobs:
                           draw_txt(dr, nx, ny, num_d, f_tag, (255, 255, 255))
 
                   elif scene_type == "quote_card":
+                      # Salto de línea limpio (0% palabras cortadas)
                       prog = ease_out_cubic(t_norm * 1.5)
-                      cw = int(W * 0.82)
-                      ch = 290 if modo == "short" else 310
+                      wrap_w = 21 if modo == "short" else 30
+                      q_lines = textwrap.wrap(ley_txt.strip(), width=wrap_w)[:3]
+                      cw = int(W * 0.84)
+                      line_h = 64 if modo == "short" else 72
+                      ch = max(280, 155 + len(q_lines) * line_h)
                       x0, y0 = cx - cw // 2, cy - ch // 2
                       dr.rounded_rectangle([x0, y0, x0 + cw, y0 + ch], radius=24, fill=(14, 22, 36), outline=PAL["accent"], width=4)
                       bar_w = max(20, int((cw - 80) * prog))
-                      dr.rounded_rectangle([x0 + 40, y0 + 36, x0 + 40 + bar_w, y0 + 48], radius=6, fill=PAL["primary"])
-                      draw_txt(dr, x0 + 42, y0 + 82, f"PRINCIPIO TÁCTICO #0{cap_idx+1}", f_tag, PAL["primary"], align="left")
-                      draw_txt(dr, cx, cy + 25, ley_txt[:42], f_title, (255, 255, 255))
+                      dr.rounded_rectangle([x0 + 40, y0 + 34, x0 + 40 + bar_w, y0 + 46], radius=6, fill=PAL["primary"])
+                      draw_txt(dr, x0 + 42, y0 + 80, f"PRINCIPIO TÁCTICO #0{cap_idx+1}", f_tag, PAL["primary"], align="left")
+                      start_ly = y0 + 145
+                      for li, q_line in enumerate(q_lines):
+                          draw_txt(dr, cx, start_ly + li * line_h, q_line, f_title, (255, 255, 255))
 
                   elif scene_type == "bar_race":
                       prog = ease_out_cubic(t_norm * 1.4)
-                      bw_max = int(W * 0.75)
-                      bx0 = cx - bw_max // 2
+                      bw_max = int(W * 0.67)
+                      bx0 = cx - bw_max // 2 - 20
                       draw_txt(dr, cx, cy - 220, f"IMPACTO REAL: {unit_txt[:22]}", f_med, PAL["accent"])
                       top_r = min(0.96, max(0.76, (num_val % 20) / 100.0 + 0.78))
                       items = [
@@ -860,22 +1007,23 @@ jobs:
                       pulse_r = int(26 + 32 * abs(math.sin(t_norm * math.pi * 3)))
                       dr.ellipse([cur_x - pulse_r, cy - pulse_r, cur_x + pulse_r, cy + pulse_r], outline=PAL["danger"], width=4)
                       dr.ellipse([cur_x - 16, cy - 16, cur_x + 16, cy + 16], fill=PAL["accent"])
-                      draw_txt(dr, cur_x, cy - 68, f"MIN {min_val}'", f_title, PAL["accent"])
+                      lbl_x = min(lx1 - 75, max(lx0 + 75, cur_x))
+                      draw_txt(dr, lbl_x, cy - 68, f"MIN {min_val}'", f_title, PAL["accent"])
 
                   elif scene_type == "formation_clash":
                       prog = ease_out_cubic(t_norm * 1.35)
                       draw_txt(dr, cx, cy - 210, "DUELO DE ESTRUCTURAS TÁCTICAS", f_med, PAL["cyan"])
-                      card_w = int(W * 0.38)
-                      lx0, ly0 = cx - card_w - 25, cy - 140
+                      card_w = int(W * 0.39)
+                      lx0, ly0 = cx - card_w - 22, cy - 140
                       dr.rounded_rectangle([lx0, ly0, lx0 + card_w, ly0 + 300], radius=20, fill=(14, 24, 38), outline=PAL["primary"], width=4)
                       draw_txt(dr, lx0 + card_w // 2, ly0 + 55, f1_txt, f_title, PAL["primary"])
-                      draw_txt(dr, lx0 + card_w // 2, ly0 + 115, tac_txt[:16], f_tag, (255, 255, 255))
+                      draw_txt(dr, lx0 + card_w // 2, ly0 + 118, tac_txt[:14], f_small, (255, 255, 255))
                       draw_txt(dr, lx0 + card_w // 2, ly0 + 210, f"+{int(38 * prog)}% xG", f_title, PAL["accent"])
 
-                      rx0, ry0 = cx + 25, cy - 140
+                      rx0, ry0 = cx + 22, cy - 140
                       dr.rounded_rectangle([rx0, ry0, rx0 + card_w, ry0 + 300], radius=20, fill=(24, 16, 26), outline=PAL["danger"], width=4)
                       draw_txt(dr, rx0 + card_w // 2, ry0 + 55, f2_txt, f_title, PAL["danger"])
-                      draw_txt(dr, rx0 + card_w // 2, ry0 + 115, "BLOQUE RIVAL", f_tag, (255, 255, 255))
+                      draw_txt(dr, rx0 + card_w // 2, ry0 + 118, "BLOQUE RIVAL", f_small, (255, 255, 255))
                       draw_txt(dr, rx0 + card_w // 2, ry0 + 210, f"-{int(29 * prog)}% ESPACIO", f_title, (255, 255, 255))
 
                   else:
@@ -916,11 +1064,8 @@ jobs:
           secuencia_visual = []
           px_cursor = 0
 
-          # Construir bloques visuales únicos sincronizados con cada capítulo
           for c_idx, cap in enumerate(capitulos_audio):
               cap_stats = cap.get("stats") or [{"num": 90, "unit": "MINUTOS CLAVE", "min": 75, "tac": "TRANSICIÓN", "f1": "4-3-3", "f2": "4-2-3-1", "ley": "EL ESPACIO DECIDE"}]
-              st_main = cap_stats[0]
-              # 4 escenas motion distintas para este capítulo
               cap_scenes = [
                   all_scene_types[(c_idx * 3 + 0) % len(all_scene_types)],
                   all_scene_types[(c_idx * 3 + 1) % len(all_scene_types)],
@@ -938,7 +1083,6 @@ jobs:
                       cap_clips.append(pexels_clips[px_cursor % len(pexels_clips)])
                       px_cursor += 1
 
-              # Rellenar hasta cubrir la duración exacta del capítulo
               if cap_clips:
                   dur_bloque = sum(2.6 if c.startswith("m_") else 2.2 for c in cap_clips)
                   reps = max(1, int(math.ceil(cap["dur"] / max(2.0, dur_bloque))))
@@ -953,42 +1097,73 @@ jobs:
               for clip in secuencia_visual:
                   f.write(f"file '{clip}'\n")
           os.system("ffmpeg -y -f concat -safe 0 -i visual_list.txt -c copy visual_bed.mp4 2>/dev/null")
-          print(f"🎬 Secuencia visual ensamblada ({len(secuencia_visual)} cortes sin repetición entre capítulos)")
+          print(f"🎬 Secuencia visual ensamblada ({len(secuencia_visual)} cortes)")
 
-          # 4. Sound Design Documental Cinematográfico (sin ruido de respiración + Sub-Drops en capítulos)
-          sr = 44100
+          # 4. Sound Design Cinematográfico sutil (deja mandar al 100% la voz)
           full_t = total_dur + 0.6
-          n_samples = int(sr * full_t)
+          n_samples = int(SR * full_t)
           t = np.linspace(0, full_t, n_samples, endpoint=False)
 
-          # Pulso profundo + acorde cálido estilo The Athletic / Tifo
-          pulse = np.exp(-5.5 * np.mod(t, 0.75)) * np.sin(2 * np.pi * 52.0 * t) * 0.28
-          drone = (np.sin(2 * np.pi * 104.0 * t) + 0.4 * np.sin(2 * np.pi * 156.0 * t) + 0.25 * np.sin(2 * np.pi * 208.0 * t)) * 0.065
+          pulse = np.exp(-6.5 * np.mod(t, 0.72)) * np.sin(2 * np.pi * 55.0 * t) * 0.16
+          drone = (np.sin(2 * np.pi * 110.0 * t) + 0.35 * np.sin(2 * np.pi * 165.0 * t) + 0.2 * np.sin(2 * np.pi * 220.0 * t)) * 0.045
 
-          # Golpes subgraves limpios únicamente en los inicios de capítulo (cero suspiros)
           sfx = np.zeros_like(t)
-          triggers = [0.03] + [c["start"] for c in capitulos_audio[1:]]
-          for trig in triggers:
-              md = (t >= trig) & (t < trig + 0.55)
-              td = t[md] - trig
-              sfx[md] += np.exp(-7.5 * td) * np.sin(2 * np.pi * (76.0 - 44.0 * td) * td) * 0.85
+          if modo == "short":
+              triggers = [0.02] + list(np.arange(5.2, max(5.5, total_dur - 1.0), 5.2))
+          else:
+              triggers = [0.03] + [c["start"] for c in capitulos_audio[1:]]
 
-          mix_bgm = np.clip((pulse + drone + sfx) * 0.25, -0.95, 0.95)
+          for trig in triggers:
+              md = (t >= trig) & (t < trig + 0.45)
+              td = t[md] - trig
+              sfx[md] += np.exp(-8.5 * td) * np.sin(2 * np.pi * (78.0 - 44.0 * td) * td) * 0.55
+
+          mix_bgm = np.clip((pulse + drone + sfx) * 0.30, -0.95, 0.95)
           with wave.open("sound_design.wav", "w") as wf:
               wf.setnchannels(1)
               wf.setsampwidth(2)
-              wf.setframerate(sr)
+              wf.setframerate(SR)
               wf.writeframes((mix_bgm * 32767).astype(np.int16).tobytes())
 
-          duck_cmd = (
-              'ffmpeg -y -i voice_master.wav -i sound_design.wav '
-              '-filter_complex "[1:a]asplit=2[sc][bg];[0:a]volume=1.06[vo];'
-              '[bg][vo]sidechaincompress=threshold=0.03:ratio=4:attack=30:release=250[bg_duck];'
-              '[sc][bg_duck]amix=inputs=2:duration=first,loudnorm=I=-14.0:TP=-1.0:LRA=6[out]" '
-              '-map "[out]" -acodec pcm_s16le -ar 44100 -ac 1 audio_master.wav 2>/dev/null || '
-              'ffmpeg -y -i voice_master.wav -i sound_design.wav -filter_complex "[0:a]volume=1.06[v];[1:a]volume=0.22[b];[v][b]amix=inputs=2:duration=first,loudnorm=I=-14.0:TP=-1.0:LRA=6[out]" -map "[out]" -acodec pcm_s16le -ar 44100 -ac 1 audio_master.wav'
+          # BUG FIX DEFINITIVO: dividir [0:a] (VOZ EQ+COMP), atenuar [1:a] (MÚSICA) y mezclar VOZ + MÚSICA
+          fc_audio_primary = (
+              "[0:a]highpass=f=85,"
+              "equalizer=f=180:t=q:w=1.2:g=3.0,"
+              "equalizer=f=3400:t=q:w=1.5:g=4.0,"
+              "equalizer=f=8500:t=q:w=1.0:g=2.0,"
+              "acompressor=threshold=-18dB:ratio=4:attack=5:release=60:makeup=3,"
+              "volume=1.18,asplit=2[vo_mix][vo_sc];"
+              "[1:a]volume=0.22[bg];"
+              "[bg][vo_sc]sidechaincompress=threshold=0.025:ratio=6:attack=15:release=300[bg_duck];"
+              "[vo_mix][bg_duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
+              "loudnorm=I=-14.0:TP=-1.0:LRA=6[out]"
           )
-          os.system(duck_cmd)
+          r_mix = subprocess.run([
+              "ffmpeg", "-y", "-i", "voice_master.wav", "-i", "sound_design.wav",
+              "-filter_complex", fc_audio_primary,
+              "-map", "[out]", "-acodec", "pcm_s16le", "-ar", str(SR), "-ac", "1", "audio_master.wav"
+          ], capture_output=True, text=True)
+
+          if r_mix.returncode != 0 or not os.path.exists("audio_master.wav") or os.path.getsize("audio_master.wav") < 5000:
+              print(f"⚠️ Fallback mix simple (error primary: {r_mix.stderr[-300:]})")
+              fc_audio_fb = (
+                  "[0:a]highpass=f=85,equalizer=f=3400:t=q:w=1.5:g=3.5,"
+                  "acompressor=threshold=-18dB:ratio=4:attack=5:release=60:makeup=3,volume=1.25[v];"
+                  "[1:a]volume=0.14[b];"
+                  "[v][b]amix=inputs=2:duration=first,loudnorm=I=-14.0:TP=-1.0:LRA=6[out]"
+              )
+              subprocess.run([
+                  "ffmpeg", "-y", "-i", "voice_master.wav", "-i", "sound_design.wav",
+                  "-filter_complex", fc_audio_fb,
+                  "-map", "[out]", "-acodec", "pcm_s16le", "-ar", str(SR), "-ac", "1", "audio_master.wav"
+              ], check=True)
+
+          _, m_arr = leer_wav_int16("audio_master.wav")
+          master_rms = float(np.sqrt(np.mean((m_arr.astype(np.float32) / 32768.0) ** 2)))
+          print(f"🔊 AUDIO MASTER VERIFICADO | RMS mezcla: {master_rms:.4f} | Duración: {len(m_arr)/SR:.2f}s")
+          if master_rms < 0.01:
+              print("❌ ERROR CRÍTICO: audio_master.wav está demasiado bajo o vacío.")
+              sys.exit(1)
 
           json.dump({
               "modo": modo, "W": W, "H": H, "total_dur": total_dur,
@@ -1035,10 +1210,10 @@ jobs:
               return f"{int(s//3600)}:{int((s%3600)//60):02d}:{int(s%60):02d}.{min(int(round((s%1)*100)),99):02d}"
 
           f_size = 122 if modo == "short" else 68
-          margin_v = 465 if modo == "short" else 82
+          margin_v = 455 if modo == "short" else 82
           max_words_line = 2 if modo == "short" else 6
 
-          power_words = {"GOL", "GOLES", "RÉCORD", "RECORD", "HISTORIA", "NUNCA", "NADIE", "MILAGRO", "REMONTADA", "CHAMPIONS", "MUNDIAL", "ERROR", "CRISIS", "INVICTO"}
+          power_words = {"GOL", "GOLES", "RÉCORD", "RECORD", "HISTORIA", "NUNCA", "NADIE", "MILAGRO", "REMONTADA", "CHAMPIONS", "MUNDIAL", "ERROR", "CRISIS", "INVICTO", "BRUTAL", "LETAL"}
 
           ass_lines = [
               "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "",
@@ -1088,9 +1263,9 @@ jobs:
                   ov_f = f"ov_cap_{idx}.png"
                   im = Image.new("RGBA", (W, H), (0, 0, 0, 0))
                   dr = ImageDraw.Draw(im)
-                  dr.rounded_rectangle([70, 65, 840, 170], radius=16, fill=(10, 14, 24, 235), outline=(0, 255, 140, 230), width=3)
+                  dr.rounded_rectangle([70, 65, 860, 170], radius=16, fill=(10, 14, 24, 235), outline=(0, 255, 140, 230), width=3)
                   draw_txt(dr, 100, 95, f"CAPÍTULO 0{idx+1}", get_font(28), (0, 255, 140, 255), "left")
-                  draw_txt(dr, 100, 138, cap["titulo"].upper()[:38], get_font(44), (255, 255, 255, 255), "left")
+                  draw_txt(dr, 100, 138, cap["titulo"].upper()[:36], get_font(40), (255, 255, 255, 255), "left")
                   im.save(ov_f)
                   ov_s = round(cap["start"] + 0.4, 2)
                   ov_e = round(max(ov_s + 1.5, min(cap["end"] - 0.3, cap["start"] + 7.5)), 2)
@@ -1141,8 +1316,8 @@ jobs:
               y_th = 235
               for li, ltxt in enumerate(lines_th):
                   col = (255, 215, 0) if li == 0 else (255, 255, 255)
-                  draw_txt(dth, 60, y_th, ltxt, get_font(124), col, align="left")
-                  y_th += 128
+                  draw_txt(dth, 60, y_th, ltxt, get_font(112), col, align="left")
+                  y_th += 120
               th.save("thumbnail.jpg", quality=95)
 
               cap_clip = tl["capitulos"][min(2, len(tl["capitulos"]) - 1)]
@@ -1295,5 +1470,5 @@ jobs:
           fi
 
           git add ultimos_equipos.txt ultimos_pexels_ids.txt
-          git commit -m "Memoria editorial v63.0" || echo "Sin cambios"
+          git commit -m "Memoria editorial v63.1" || echo "Sin cambios"
           git push origin main || echo "Push fallido"
