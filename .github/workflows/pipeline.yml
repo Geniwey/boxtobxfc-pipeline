@@ -1,12 +1,13 @@
 # ==============================================================================
-# ⚽ BOX TO BOX FC - PRO MONETIZATION ENGINE v63.1
-# - Fix crítico: Audio mix corrigiendo [0:a] asplit (VOZ REAL + Sidechain real)
-# - Narrador Dopamínico GRATIS: Prosodia por frase + Jump-cut NumPy + EQ Radio
-# - 4 Voces Neurales seleccionables en workflow_dispatch + Verificador RMS
+# ⚽ BOX TO BOX FC - PRO MONETIZATION ENGINE v63.2
+# - Selector destino en Run workflow: tiktok | youtube | ambas (default: tiktok)
+# - Subida automática a TikTok con Playwright + TIKTOK_COOKIES + capturas debug
+# - Voz Dopamínica GRATIS: Prosodia por frase + Jump-cut NumPy + EQ Radio
+# - Audio mix corregido ([0:a] asplit) + 4 Voces Neurales + Verificador RMS
 # - Fixes visuales: Aro KPI, Pizarra táctica, Quote Card wrap + Pexels estricto
 # ==============================================================================
 
-name: "Box to Box FC - Pro Engine v63.1"
+name: "Box to Box FC - Pro Engine v63.2"
 
 concurrency:
   group: render-b2b-v63
@@ -35,6 +36,15 @@ on:
         options:
           - short
           - largo
+      destino:
+        description: "Dónde publicar (por defecto solo TikTok para no saturar YouTube)"
+        required: true
+        default: "tiktok"
+        type: choice
+        options:
+          - tiktok
+          - youtube
+          - ambas
       voz:
         description: "Voz neural del narrador (100% gratis)"
         required: false
@@ -53,13 +63,28 @@ permissions:
 jobs:
   producir-y-publicar:
     runs-on: ubuntu-22.04
-    timeout-minutes: 55
+    timeout-minutes: 60
 
     steps:
       - name: "📂 Checkout del repositorio"
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
+
+      - name: "🎯 Definir destino de publicación"
+        id: cfg
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DESTINO: ${{ github.event.inputs.destino }}
+        run: |
+          if [ "$EVENT_NAME" = "schedule" ]; then
+            echo "DESTINO=ambas" >> "$GITHUB_ENV"
+            echo "🎯 Ejecución programada -> Destino: AMBAS (YouTube + TikTok)"
+          else
+            DEST="${INPUT_DESTINO:-tiktok}"
+            echo "DESTINO=$DEST" >> "$GITHUB_ENV"
+            echo "🎯 Ejecución manual -> Destino: ${DEST^^}"
+          fi
 
       - name: "🛠️ Instalar motor multimedia y tipografías Broadcast"
         timeout-minutes: 15
@@ -78,6 +103,16 @@ jobs:
           fi
           fc-cache -fv "$HOME/.fonts" >/dev/null 2>&1 || true
           python3 -m pip install --quiet --upgrade edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow --break-system-packages 2>/dev/null || python3 -m pip install --quiet --upgrade edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow
+
+      - name: "🌐 Instalar Playwright + Chromium (solo si publica en TikTok)"
+        if: env.DESTINO == 'tiktok' || env.DESTINO == 'ambas'
+        timeout-minutes: 10
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          python3 -m pip install --quiet playwright --break-system-packages 2>/dev/null || python3 -m pip install --quiet playwright
+          python3 -m playwright install chromium
+          sudo env "PATH=$PATH" python3 -m playwright install-deps chromium || python3 -m playwright install-deps chromium || true
 
       - name: "🧠 Cerebro Editorial IA (Guion Dopamínico + 6 Capítulos Únicos)"
         timeout-minutes: 8
@@ -305,7 +340,7 @@ jobs:
 
           if modo == 'short':
               prompt = "\n".join([
-                  "Eres director creativo y narrador viral de YouTube Shorts de fútbol (máxima retención y energía dopamínica).",
+                  "Eres director creativo y narrador viral de YouTube Shorts y TikTok de fútbol (máxima retención y energía dopamínica).",
                   "TEMA: " + elegido['contexto'],
                   "REGLAS DE VOZ DOPAMÍNICA:",
                   "- Guion de 115-130 palabras (34-39 segundos).",
@@ -561,7 +596,6 @@ jobs:
               return re.sub(r'[^\w\s\.,;:\?!¡¿áéíóúÁÉÍÓÚñÑüÜ]', '', t).strip()
 
           def elegir_prosodia(sent, s_idx, is_short):
-              # Entonación dopamínica: gancho explosivo, exclamaciones y preguntas con curvas de pitch
               has_excl = '!' in sent or '¡' in sent
               has_ques = '?' in sent or '¿' in sent
               has_num = bool(re.search(r'\d', sent))
@@ -620,20 +654,17 @@ jobs:
                   mp3_f, wav_f = f"c{idx}_s{s_idx}.mp3", f"c{idx}_s{s_idx}.wav"
                   w_events = []
 
-                  # Intento 1: prosodia dopamínica completa con voz elegida
                   try:
                       w_events = asyncio.run(synth_sentence_edge(s_tts, mp3_f, VOZ_PREF, rate, pitch, volume))
                   except Exception:
                       w_events = []
 
-                  # Intento 2: respaldo edge-tts seguro
                   if not os.path.exists(mp3_f) or os.path.getsize(mp3_f) < 1200:
                       try:
                           w_events = asyncio.run(synth_sentence_edge(s_tts, mp3_f, "es-ES-AlvaroNeural", "+14%", "+0Hz", "+0%"))
                       except Exception:
                           w_events = []
 
-                  # Intento 3: gTTS último recurso
                   if not os.path.exists(mp3_f) or os.path.getsize(mp3_f) < 1200:
                       from gtts import gTTS
                       gTTS(text=s_tts, lang='es').save(mp3_f)
@@ -647,7 +678,6 @@ jobs:
                   if len(data) == 0:
                       continue
 
-                  # Recorte inteligente de silencios muertos (jump-cut) con compensación exacta de subtítulos
                   nz = np.where(np.abs(data) > 420)[0]
                   if len(nz) > 0:
                       i0 = max(0, int(nz[0]) - int(0.020 * SR))
@@ -691,7 +721,6 @@ jobs:
                   cap_arr = np.concatenate(cap_chunks)
                   master_voice_chunks.append(cap_arr)
                   dur_cap = len(cap_arr) / float(SR)
-                  # Pausa breve entre capítulos en vídeos largos
                   if modo == "largo" and idx < len(proy["capitulos"]) - 1:
                       inter = np.zeros(int(0.28 * SR), dtype=np.int16)
                       master_voice_chunks.append(inter)
@@ -726,7 +755,6 @@ jobs:
               print("❌ ERROR CRÍTICO: La pista de voz salió muda.")
               sys.exit(1)
 
-          # 2. Descarga estricta de estadios CC0 100% Fútbol (adiós balones de jardín / parking)
           pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
           used_ids = set(open("ultimos_pexels_ids.txt").read().splitlines()) if os.path.exists("ultimos_pexels_ids.txt") else set()
           new_ids = []
@@ -788,7 +816,6 @@ jobs:
           open("nuevos_pexels_ids.txt", "w").write("\n".join(new_ids))
           print(f"🏟️ Clips de estadio Pexels descargados (filtro estricto): {len(pexels_clips)}")
 
-          # 3. Renderizador Motion Graphics 30fps (geometría blindada sin textos solapados ni recortados)
           def ease_out_cubic(x):
               return 1.0 - pow(1.0 - min(1.0, max(0.0, x)), 3)
 
@@ -844,7 +871,6 @@ jobs:
                       val_actual = int(round(num_val * prog))
                       ring_r = max(40, int((185 if modo == "short" else 200) * ease_out_back(t_norm * 1.5)))
 
-                      # Etiqueta colocada muy por encima del anillo (0% solape)
                       header_y = cy - (270 if modo == "short" else 285)
                       draw_txt(dr, cx, header_y, f"MÉTRICA AVANZADA • BLOQUE 0{cap_idx+1}", f_tag, PAL["cyan"])
 
@@ -956,7 +982,6 @@ jobs:
                           draw_txt(dr, nx, ny, num_d, f_tag, (255, 255, 255))
 
                   elif scene_type == "quote_card":
-                      # Salto de línea limpio (0% palabras cortadas)
                       prog = ease_out_cubic(t_norm * 1.5)
                       wrap_w = 21 if modo == "short" else 30
                       q_lines = textwrap.wrap(ley_txt.strip(), width=wrap_w)[:3]
@@ -1099,7 +1124,6 @@ jobs:
           os.system("ffmpeg -y -f concat -safe 0 -i visual_list.txt -c copy visual_bed.mp4 2>/dev/null")
           print(f"🎬 Secuencia visual ensamblada ({len(secuencia_visual)} cortes)")
 
-          # 4. Sound Design Cinematográfico sutil (deja mandar al 100% la voz)
           full_t = total_dur + 0.6
           n_samples = int(SR * full_t)
           t = np.linspace(0, full_t, n_samples, endpoint=False)
@@ -1125,7 +1149,6 @@ jobs:
               wf.setframerate(SR)
               wf.writeframes((mix_bgm * 32767).astype(np.int16).tobytes())
 
-          # BUG FIX DEFINITIVO: dividir [0:a] (VOZ EQ+COMP), atenuar [1:a] (MÚSICA) y mezclar VOZ + MÚSICA
           fc_audio_primary = (
               "[0:a]highpass=f=85,"
               "equalizer=f=180:t=q:w=1.2:g=3.0,"
@@ -1343,6 +1366,7 @@ jobs:
           python3 /tmp/render_final.py
 
       - name: "📺 Publicar en YouTube (Vídeos + Miniatura CTR + Auto-Clipper + Capítulos)"
+        if: env.DESTINO == 'youtube' || env.DESTINO == 'ambas'
         timeout-minutes: 12
         env:
           YOUTUBE_CLIENT_ID_1: ${{ secrets.YOUTUBE_CLIENT_ID_1 }}
@@ -1443,8 +1467,274 @@ jobs:
 
           python3 /tmp/publicar_yt.py
 
+      - name: "🎵 Publicar en TikTok (Playwright + TIKTOK_COOKIES)"
+        if: env.DESTINO == 'tiktok' || env.DESTINO == 'ambas'
+        timeout-minutes: 10
+        env:
+          TIKTOK_COOKIES: ${{ secrets.TIKTOK_COOKIES }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          cat << 'PYTHON_TIKTOK' > /tmp/subir_tiktok.py
+          import os, sys, re, json, time
+          from playwright.sync_api import sync_playwright
+          sys.stdout.reconfigure(encoding='utf-8')
+
+          ev_name = os.environ.get("EVENT_NAME", "")
+          raw_ck = os.environ.get("TIKTOK_COOKIES", "").strip()
+          if not raw_ck:
+              if ev_name == "schedule":
+                  print("⚠️ TIKTOK_COOKIES no configurado aún; omitiendo TikTok en cron automático.")
+                  sys.exit(0)
+              print("❌ ERROR: Falta el secreto TIKTOK_COOKIES en GitHub (Settings -> Secrets and variables -> Actions).")
+              sys.exit(1)
+
+          try:
+              parsed = json.loads(raw_ck)
+          except Exception as e:
+              print(f"❌ ERROR: TIKTOK_COOKIES no es un JSON válido ({e}). Expórtalo en formato JSON con Cookie-Editor.")
+              sys.exit(1)
+
+          if isinstance(parsed, dict) and isinstance(parsed.get("cookies"), list):
+              raw_cookies = parsed["cookies"]
+          elif isinstance(parsed, list):
+              raw_cookies = parsed
+          else:
+              print("❌ ERROR: Formato JSON inesperado en TIKTOK_COOKIES (se esperaba una lista de cookies).")
+              sys.exit(1)
+
+          same_site_map = {
+              "no_restriction": "None",
+              "none": "None",
+              "lax": "Lax",
+              "strict": "Strict",
+              "unspecified": "Lax",
+          }
+
+          clean_cookies = []
+          cookie_names = set()
+          for c in raw_cookies:
+              if not isinstance(c, dict):
+                  continue
+              name = c.get("name")
+              value = c.get("value")
+              domain = c.get("domain")
+              if not (name and value is not None and domain):
+                  continue
+              item = {
+                  "name": str(name),
+                  "value": str(value),
+                  "domain": str(domain),
+                  "path": str(c.get("path") or "/"),
+                  "httpOnly": bool(c.get("httpOnly", False)),
+                  "secure": bool(c.get("secure", True)),
+              }
+              ss = str(c.get("sameSite") or "").strip().lower()
+              if ss in same_site_map:
+                  item["sameSite"] = same_site_map[ss]
+              if item.get("sameSite") == "None":
+                  item["secure"] = True
+              exp = c.get("expires", c.get("expirationDate"))
+              if isinstance(exp, (int, float)) and exp > 0:
+                  item["expires"] = float(exp)
+              clean_cookies.append(item)
+              cookie_names.add(item["name"])
+
+          has_session = any(k in cookie_names for k in ["sessionid", "sessionid_ss", "sid_tt"])
+          print(f"🍪 Cookies limpiadas: {len(clean_cookies)} | sessionid presente: {has_session}")
+          if not clean_cookies or not has_session:
+              print("⚠️ AVISO: No se detectaron cookies clave de sesión (sessionid/sid_tt). Exporta de nuevo con la cuenta abierta.")
+
+          proy = json.load(open("proyecto_editorial.json", "r", encoding="utf-8"))
+          modo = proy["modo"]
+          video_file = "output_master.mp4" if modo == "short" else "teaser_short.mp4"
+          if not os.path.exists(video_file) or os.path.getsize(video_file) < 20000:
+              print(f"❌ ERROR: No se encuentra el archivo de vídeo vertical '{video_file}'.")
+              sys.exit(1)
+
+          abs_video = os.path.abspath(video_file)
+          if modo == "short":
+              base_tit = proy["titulo"].strip()
+          else:
+              base_tit = f"{proy['miniatura_texto'].title()} - {proy['protagonista'].title()}"
+          caption = f"{base_tit[:140]} #futbol #boxtoboxfc #tactica #fyp #parati"
+          print(f"🎬 Subiendo a TikTok ({video_file}): {caption}")
+
+          def cerrar_popups(page):
+              patrones = [r"aceptar todo", r"accept all", r"^entendido$", r"^got it$"]
+              for pat in patrones:
+                  try:
+                      btn = page.get_by_role("button", name=re.compile(pat, re.I)).first
+                      if btn.is_visible(timeout=800):
+                          btn.click(timeout=1500)
+                          page.wait_for_timeout(500)
+                  except Exception:
+                      pass
+
+          def localizar_input_file(page):
+              for _ in range(18):
+                  for ctx in [page] + list(page.frames):
+                      try:
+                          loc = ctx.locator('input[type="file"]').first
+                          if loc.count() > 0:
+                              return ctx, loc
+                      except Exception:
+                          continue
+                  page.wait_for_timeout(2000)
+              return None, None
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(
+                  headless=True,
+                  args=[
+                      "--disable-blink-features=AutomationControlled",
+                      "--no-sandbox",
+                      "--disable-dev-shm-usage",
+                  ],
+              )
+              context = browser.new_context(
+                  viewport={"width": 1280, "height": 900},
+                  locale="es-ES",
+                  user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+              )
+              context.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined});")
+              context.add_cookies(clean_cookies)
+
+              page = context.new_page()
+              page.goto("https://www.tiktok.com/tiktokstudio/upload?from=upload", wait_until="domcontentloaded", timeout=60000)
+              page.wait_for_timeout(5000)
+              cerrar_popups(page)
+              page.screenshot(path="tiktok_01_loaded.png", full_page=False)
+              print(f"🌐 URL cargada: {page.url}")
+
+              if "login" in page.url.lower():
+                  print("❌ ERROR: TikTok redirigió al login. Causas habituales: cookies caducadas o bloqueo de IP de GitHub Actions.")
+                  browser.close()
+                  sys.exit(1)
+
+              target_ctx, file_input = localizar_input_file(page)
+              if not file_input:
+                  page.screenshot(path="tiktok_error_no_input.png", full_page=True)
+                  print("❌ ERROR: No se encontró el selector de subida de archivo en TikTok Studio (revisa tiktok_error_no_input.png).")
+                  browser.close()
+                  sys.exit(1)
+
+              file_input.set_input_files(abs_video, timeout=25000)
+              print("📤 Archivo enviado al formulario de TikTok. Esperando procesado...")
+
+              editor = None
+              for _ in range(45):
+                  cerrar_popups(page)
+                  for ctx in [target_ctx, page] + list(page.frames):
+                      try:
+                          ed = ctx.locator('[contenteditable="true"]').first
+                          if ed.count() > 0 and ed.is_visible(timeout=500):
+                              editor = ed
+                              break
+                      except Exception:
+                          continue
+                  if editor:
+                      break
+                  page.wait_for_timeout(2000)
+
+              if editor:
+                  editor.click()
+                  page.wait_for_timeout(400)
+                  page.keyboard.press("Control+A")
+                  page.keyboard.press("Backspace")
+                  page.wait_for_timeout(300)
+                  page.keyboard.insert_text(caption)
+                  page.wait_for_timeout(1800)
+                  print("✍️ Descripción y hashtags escritos.")
+              else:
+                  print("⚠️ AVISO: No se localizó el cuadro de descripción; se continúa con el título por defecto.")
+
+              page.screenshot(path="tiktok_02_ready.png", full_page=True)
+
+              post_btn = None
+              deadline = time.time() + 120
+              while time.time() < deadline:
+                  cerrar_popups(page)
+                  for ctx in [target_ctx, page] + list(page.frames):
+                      try:
+                          b1 = ctx.locator('button[data-e2e="post_video_button"]').first
+                          if b1.count() > 0 and b1.is_visible(timeout=400):
+                              if (not b1.is_disabled()) and (b1.get_attribute("aria-disabled") != "true"):
+                                  post_btn = b1
+                                  break
+                          b2 = ctx.get_by_role("button", name=re.compile(r"^(Publicar|Post)$", re.I)).first
+                          if b2.count() > 0 and b2.is_visible(timeout=400):
+                              if (not b2.is_disabled()) and (b2.get_attribute("aria-disabled") != "true"):
+                                  post_btn = b2
+                                  break
+                      except Exception:
+                          continue
+                  if post_btn:
+                      break
+                  page.wait_for_timeout(2000)
+
+              if not post_btn:
+                  page.screenshot(path="tiktok_error_no_post_btn.png", full_page=True)
+                  print("❌ ERROR: El botón 'Publicar' no se habilitó a tiempo (revisa tiktok_error_no_post_btn.png).")
+                  browser.close()
+                  sys.exit(1)
+
+              post_btn.scroll_into_view_if_needed()
+              post_btn.click()
+              print("🚀 Pulsado botón Publicar. Esperando confirmación...")
+              page.wait_for_timeout(3500)
+
+              for pat in [r"^(Publicar ahora|Post now|Continuar|Continue)$"]:
+                  try:
+                      cb = page.get_by_role("button", name=re.compile(pat, re.I)).first
+                      if cb.is_visible(timeout=1500):
+                          cb.click()
+                          print("⚡ Confirmación adicional aceptada.")
+                  except Exception:
+                      pass
+
+              confirmado = False
+              confirm_phrases = [
+                  "se ha subido", "tu vídeo se está subiendo", "tu video se está subiendo",
+                  "video is being uploaded", "manage your posts", "administrar tus publicaciones",
+                  "your video has been uploaded", "cargar otro vídeo"
+              ]
+              for _ in range(25):
+                  url_l = page.url.lower()
+                  if "/content" in url_l or "/manage" in url_l:
+                      confirmado = True
+                      break
+                  try:
+                      body_l = page.inner_text("body").lower()
+                      if any(ph in body_l for ph in confirm_phrases):
+                          confirmado = True
+                          break
+                  except Exception:
+                      pass
+                  page.wait_for_timeout(2000)
+
+              page.screenshot(path="tiktok_03_after_post.png", full_page=True)
+              browser.close()
+
+              if confirmado:
+                  print("✅ VÍDEO PUBLICADO EN TIKTOK CORRECTAMENTE.")
+              else:
+                  print("❌ AVISO: No se detectó confirmación clara tras pulsar Publicar. Descarga el artifact 'tiktok-debug-screenshots' para ver qué apareció.")
+                  sys.exit(1)
+          PYTHON_TIKTOK
+
+          python3 /tmp/subir_tiktok.py
+
+      - name: "📸 Guardar capturas de diagnóstico de TikTok"
+        if: always() && (env.DESTINO == 'tiktok' || env.DESTINO == 'ambas')
+        uses: actions/upload-artifact@v4
+        with:
+          name: tiktok-debug-screenshots
+          path: tiktok_*.png
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: "🧠 Actualizar memoria anti-repetición sin conflictos Git"
-        if: always()
+        if: always() && (env.DESTINO == 'youtube' || env.DESTINO == 'ambas')
         run: |
           TEMA_ID=""
           if [ -f "proyecto_editorial.json" ]; then
@@ -1470,5 +1760,5 @@ jobs:
           fi
 
           git add ultimos_equipos.txt ultimos_pexels_ids.txt
-          git commit -m "Memoria editorial v63.1" || echo "Sin cambios"
+          git commit -m "Memoria editorial v63.2" || echo "Sin cambios"
           git push origin main || echo "Push fallido"
