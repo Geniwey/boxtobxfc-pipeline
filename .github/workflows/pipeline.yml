@@ -1,13 +1,13 @@
 # ==============================================================================
-# ⚽ BOX TO BOX FC - PRO MONETIZATION ENGINE v63.2
+# ⚽ BOX TO BOX FC - PRO MONETIZATION ENGINE v63.3
 # - Selector destino en Run workflow: tiktok | youtube | ambas (default: tiktok)
-# - Subida automática a TikTok con Playwright + TIKTOK_COOKIES + capturas debug
+# - Subida TikTok con Xvfb (headful), UA real, Europe/Madrid + diagnóstico sesión
 # - Voz Dopamínica GRATIS: Prosodia por frase + Jump-cut NumPy + EQ Radio
-# - Audio mix corregido ([0:a] asplit) + 4 Voces Neurales + Verificador RMS
-# - Fixes visuales: Aro KPI, Pizarra táctica, Quote Card wrap + Pexels estricto
+# - Audio mix FFmpeg 4.4 corregido (aformat + asplit + sidechaincompress)
+# - Diagnóstico Groq + Pexels estricto mejorado + fixes visuales completos
 # ==============================================================================
 
-name: "Box to Box FC - Pro Engine v63.2"
+name: "Box to Box FC - Pro Engine v63.3"
 
 concurrency:
   group: render-b2b-v63
@@ -97,22 +97,25 @@ jobs:
           wget -q --timeout=30 -O "$HOME/.fonts/BebasNeue.ttf" "https://github.com/google/fonts/raw/main/ofl/bebasneue/BebasNeue-Regular.ttf" || true
           if [ ! -s "$HOME/.fonts/BebasNeue.ttf" ]; then
             cp /usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf "$HOME/.fonts/BebasNeue.ttf"
-            echo "FONT_NAME=Liberation Sans" >> $GITHUB_ENV
+            echo "FONT_NAME=Liberation Sans" >> "$GITHUB_ENV"
           else
-            echo "FONT_NAME=Bebas Neue" >> $GITHUB_ENV
+            echo "FONT_NAME=Bebas Neue" >> "$GITHUB_ENV"
           fi
           fc-cache -fv "$HOME/.fonts" >/dev/null 2>&1 || true
-          python3 -m pip install --quiet --upgrade edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow --break-system-packages 2>/dev/null || python3 -m pip install --quiet --upgrade edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow
+          PY_BIN=$(which python3)
+          "$PY_BIN" -m pip install --quiet --upgrade edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow --break-system-packages 2>/dev/null || "$PY_BIN" -m pip install --quiet --upgrade edge-tts requests gtts google-auth google-auth-oauthlib google-auth-httplib2 google-api-python-client numpy Pillow
 
-      - name: "🌐 Instalar Playwright + Chromium (solo si publica en TikTok)"
+      - name: "🌐 Instalar Playwright + Chromium + Xvfb (solo si publica en TikTok)"
         if: env.DESTINO == 'tiktok' || env.DESTINO == 'ambas'
         timeout-minutes: 10
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
-          python3 -m pip install --quiet playwright --break-system-packages 2>/dev/null || python3 -m pip install --quiet playwright
-          python3 -m playwright install chromium
-          sudo env "PATH=$PATH" python3 -m playwright install-deps chromium || python3 -m playwright install-deps chromium || true
+          command -v xvfb-run >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -yq --no-install-recommends xvfb || true)
+          PY_BIN=$(which python3)
+          "$PY_BIN" -m pip install --quiet playwright --break-system-packages 2>/dev/null || "$PY_BIN" -m pip install --quiet playwright
+          "$PY_BIN" -m playwright install chromium
+          sudo "$PY_BIN" -m playwright install-deps chromium || "$PY_BIN" -m playwright install-deps chromium || true
 
       - name: "🧠 Cerebro Editorial IA (Guion Dopamínico + 6 Capítulos Únicos)"
         timeout-minutes: 8
@@ -314,7 +317,7 @@ jobs:
 
           def llamar_ia(prompt, max_tok=4200):
               modelos = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "qwen/qwen3-32b"]
-              for key in keys:
+              for key_i, key in enumerate(keys, 1):
                   for mod in modelos:
                       try:
                           res = requests.post(
@@ -326,9 +329,14 @@ jobs:
                           if res.status_code == 200:
                               txt = re.sub(r'<think>[\s\S]*?</think>', '', res.json()['choices'][0]['message']['content'], flags=re.I).strip()
                               if len(txt) > 200:
-                                  print(f"✅ Guion IA generado con Groq ({mod})")
+                                  print(f"✅ Guion IA generado con Groq ({mod}, key #{key_i})")
                                   return txt
-                      except Exception:
+                              else:
+                                  print(f"⚠️ Groq {mod} (key #{key_i}) devolvió texto muy corto ({len(txt)} chars)")
+                          else:
+                              print(f"⚠️ Groq {mod} (key #{key_i}) HTTP {res.status_code}: {res.text[:160]}")
+                      except Exception as e:
+                          print(f"⚠️ Groq {mod} (key #{key_i}) excepción: {e}")
                           continue
               return None
 
@@ -756,9 +764,14 @@ jobs:
               sys.exit(1)
 
           pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
+          print(f"🔑 PEXELS_API_KEY presente: {bool(pexels_key)}")
           used_ids = set(open("ultimos_pexels_ids.txt").read().splitlines()) if os.path.exists("ultimos_pexels_ids.txt") else set()
           new_ids = []
           pexels_clips = []
+          px_vistos = 0
+          px_ban = 0
+          px_kw = 0
+          px_link = 0
 
           banned_terms = [
               'baseball', 'diamond', 'american-football', 'rugby', 'cricket', 'hockey', 'basketball',
@@ -768,6 +781,11 @@ jobs:
               'rooftop', 'cars', 'car', 'shoe', 'feet', 'leg', 'hands', 'toy', 'mini', '5-a-side',
               'futsal', 'amateur', 'training', 'workout', 'fitness', 'close-up', 'closeup', 'lawn',
               'table', 'ball-on', 'soccer-ball-on', 'home', 'garden'
+          ]
+          ok_terms = [
+              "stadium", "crowd", "floodlight", "arena", "soccer-pitch", "football-pitch",
+              "soccer-field", "football-field", "goalkeeper", "tribune", "stands",
+              "soccer-goal", "football-stadium", "soccer-stadium"
           ]
 
           target_px = 6 if modo == "short" else 18
@@ -783,38 +801,65 @@ jobs:
                   if len(pexels_clips) >= target_px:
                       break
                   try:
-                      url = f"https://api.pexels.com/videos/search?query={urllib.parse.quote(q)}&orientation={orientation}&per_page=35&page={random.choice([1,2,3])}"
-                      res = requests.get(url, headers={"Authorization": pexels_key}, timeout=12).json()
+                      url = f"https://api.pexels.com/videos/search?query={urllib.parse.quote(q)}&orientation={orientation}&per_page=35&page={random.choice([1,2])}"
+                      resp_px = requests.get(url, headers={"Authorization": pexels_key}, timeout=12)
+                      if resp_px.status_code != 200:
+                          print(f"⚠️ Pexels '{q}' HTTP {resp_px.status_code}")
+                          continue
+                      res = resp_px.json()
                       for v in res.get("videos", []):
                           if len(pexels_clips) >= target_px:
                               break
+                          px_vistos += 1
                           vid = str(v.get("id", ""))
                           slug = str(v.get("url", "")).lower()
                           if not vid or vid in used_ids or v.get("duration", 0) < 3:
                               continue
                           if any(b in slug for b in banned_terms):
+                              px_ban += 1
                               continue
-                          if not any(ok in slug for ok in ["stadium", "crowd", "floodlight", "arena", "soccer-pitch", "football-pitch", "goalkeeper", "tribune"]):
+                          if not any(ok in slug for ok in ok_terms):
+                              px_kw += 1
                               continue
-                          link = next((f["link"] for f in v.get("video_files", []) if 720 <= f.get("width", 0) <= 1920 and f.get("link")), None)
-                          if link:
-                              raw_p, norm_p = f"px_raw_{len(pexels_clips)}.mp4", f"px_norm_{len(pexels_clips)}.mp4"
-                              open(raw_p, "wb").write(requests.get(link, timeout=30).content)
-                              vf = (
-                                  f"scale={int(W*1.12)}:{int(H*1.12)}:force_original_aspect_ratio=increase,"
-                                  f"crop={W}:{H}:x='(iw-ow)/2+t*14':y='(ih-oh)/2',setsar=1,fps=30,"
-                                  f"eq=contrast=1.18:saturation=1.14:brightness=-0.12"
-                              )
-                              os.system(f'ffmpeg -y -ss 0.4 -i {raw_p} -t 2.2 -vf "{vf}" -c:v libx264 -preset fast -crf 21 -pix_fmt yuv420p -an {norm_p} 2>/dev/null')
-                              if os.path.exists(norm_p) and os.path.getsize(norm_p) > 8000:
-                                  pexels_clips.append(norm_p)
-                                  used_ids.add(vid)
-                                  new_ids.append(vid)
-                  except Exception:
+                          v_files = [
+                              f for f in v.get("video_files", [])
+                              if f.get("link") and 540 <= (f.get("width") or 0) <= 2160
+                          ]
+                          if not v_files:
+                              px_link += 1
+                              continue
+                          v_files.sort(key=lambda f: abs((f.get("width") or 0) - W))
+                          link = v_files[0]["link"]
+                          raw_p, norm_p = f"px_raw_{len(pexels_clips)}.mp4", f"px_norm_{len(pexels_clips)}.mp4"
+                          r_dl = requests.get(link, timeout=30)
+                          if r_dl.status_code != 200 or len(r_dl.content) < 20000:
+                              px_link += 1
+                              continue
+                          with open(raw_p, "wb") as fp:
+                              fp.write(r_dl.content)
+                          vf = (
+                              f"scale={int(W*1.12)}:{int(H*1.12)}:force_original_aspect_ratio=increase,"
+                              f"crop={W}:{H}:x='(iw-ow)/2+t*14':y='(ih-oh)/2',setsar=1,fps=30,"
+                              f"eq=contrast=1.18:saturation=1.14:brightness=-0.12"
+                          )
+                          subprocess.run([
+                              "ffmpeg", "-y", "-ss", "0.4", "-i", raw_p, "-t", "2.2",
+                              "-vf", vf, "-c:v", "libx264", "-preset", "fast",
+                              "-crf", "21", "-pix_fmt", "yuv420p", "-an", norm_p
+                          ], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                          if os.path.exists(norm_p) and os.path.getsize(norm_p) > 8000:
+                              pexels_clips.append(norm_p)
+                              used_ids.add(vid)
+                              new_ids.append(vid)
+                  except Exception as e:
+                      print(f"⚠️ Pexels '{q}' excepción: {e}")
                       continue
 
           open("nuevos_pexels_ids.txt", "w").write("\n".join(new_ids))
-          print(f"🏟️ Clips de estadio Pexels descargados (filtro estricto): {len(pexels_clips)}")
+          print(
+              f"🏟️ Clips de estadio Pexels descargados (filtro estricto): {len(pexels_clips)} "
+              f"| vistos: {px_vistos} | desc_ban: {px_ban} | desc_kw: {px_kw} | desc_link: {px_link}"
+          )
 
           def ease_out_cubic(x):
               return 1.0 - pow(1.0 - min(1.0, max(0.0, x)), 3)
@@ -1155,8 +1200,9 @@ jobs:
               "equalizer=f=3400:t=q:w=1.5:g=4.0,"
               "equalizer=f=8500:t=q:w=1.0:g=2.0,"
               "acompressor=threshold=-18dB:ratio=4:attack=5:release=60:makeup=3,"
-              "volume=1.18,asplit=2[vo_mix][vo_sc];"
-              "[1:a]volume=0.22[bg];"
+              "volume=1.18,aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=mono,"
+              "asplit=2[vo_mix][vo_sc];"
+              "[1:a]volume=0.22,aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=mono[bg];"
               "[bg][vo_sc]sidechaincompress=threshold=0.025:ratio=6:attack=15:release=300[bg_duck];"
               "[vo_mix][bg_duck]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,"
               "loudnorm=I=-14.0:TP=-1.0:LRA=6[out]"
@@ -1180,6 +1226,8 @@ jobs:
                   "-filter_complex", fc_audio_fb,
                   "-map", "[out]", "-acodec", "pcm_s16le", "-ar", str(SR), "-ac", "1", "audio_master.wav"
               ], check=True)
+          else:
+              print("🎚️ Mix principal con sidechaincompress aplicado correctamente.")
 
           _, m_arr = leer_wav_int16("audio_master.wav")
           master_rms = float(np.sqrt(np.mean((m_arr.astype(np.float32) / 32768.0) ** 2)))
@@ -1467,9 +1515,9 @@ jobs:
 
           python3 /tmp/publicar_yt.py
 
-      - name: "🎵 Publicar en TikTok (Playwright + TIKTOK_COOKIES)"
+      - name: "🎵 Publicar en TikTok (Playwright + Xvfb + TIKTOK_COOKIES)"
         if: env.DESTINO == 'tiktok' || env.DESTINO == 'ambas'
-        timeout-minutes: 10
+        timeout-minutes: 12
         env:
           TIKTOK_COOKIES: ${{ secrets.TIKTOK_COOKIES }}
           EVENT_NAME: ${{ github.event_name }}
@@ -1510,8 +1558,11 @@ jobs:
               "unspecified": "Lax",
           }
 
+          now_ts = time.time()
           clean_cookies = []
+          expired_names = []
           cookie_names = set()
+
           for c in raw_cookies:
               if not isinstance(c, dict):
                   continue
@@ -1520,29 +1571,49 @@ jobs:
               domain = c.get("domain")
               if not (name and value is not None and domain):
                   continue
+              domain_s = str(domain).strip()
+              if "tiktok.com" not in domain_s.lower():
+                  continue
+
+              ss_raw = c.get("sameSite")
+              ss = same_site_map.get(str(ss_raw).strip().lower(), "Lax") if ss_raw else "Lax"
+              secure = bool(c.get("secure", False)) or (ss == "None")
+
               item = {
                   "name": str(name),
                   "value": str(value),
-                  "domain": str(domain),
+                  "domain": domain_s,
                   "path": str(c.get("path") or "/"),
                   "httpOnly": bool(c.get("httpOnly", False)),
-                  "secure": bool(c.get("secure", True)),
+                  "secure": secure,
+                  "sameSite": ss,
               }
-              ss = str(c.get("sameSite") or "").strip().lower()
-              if ss in same_site_map:
-                  item["sameSite"] = same_site_map[ss]
-              if item.get("sameSite") == "None":
-                  item["secure"] = True
-              exp = c.get("expires", c.get("expirationDate"))
-              if isinstance(exp, (int, float)) and exp > 0:
-                  item["expires"] = float(exp)
-              clean_cookies.append(item)
-              cookie_names.add(item["name"])
 
-          has_session = any(k in cookie_names for k in ["sessionid", "sessionid_ss", "sid_tt"])
-          print(f"🍪 Cookies limpiadas: {len(clean_cookies)} | sessionid presente: {has_session}")
-          if not clean_cookies or not has_session:
-              print("⚠️ AVISO: No se detectaron cookies clave de sesión (sessionid/sid_tt). Exporta de nuevo con la cuenta abierta.")
+              is_session = bool(c.get("session", False))
+              exp = c.get("expirationDate", c.get("expires"))
+              if not is_session and isinstance(exp, (int, float)) and exp > 0:
+                  if exp <= now_ts:
+                      expired_names.append(str(name))
+                      continue
+                  item["expires"] = float(exp)
+
+              clean_cookies.append(item)
+              cookie_names.add(str(name))
+
+          print(
+              f"🍪 Cookies limpiadas: {len(clean_cookies)} | "
+              f"sessionid: {'sessionid' in cookie_names} | "
+              f"sessionid_ss: {'sessionid_ss' in cookie_names} | "
+              f"sid_guard: {'sid_guard' in cookie_names} | "
+              f"sid_tt: {'sid_tt' in cookie_names} | "
+              f"expiradas omitidas: {len(expired_names)}"
+          )
+          if expired_names:
+              print(f"⚠️ Cookies caducadas: {', '.join(expired_names[:10])}")
+
+          if not any(k in cookie_names for k in ["sessionid", "sessionid_ss", "sid_tt"]):
+              print("❌ ERROR: Faltan cookies clave de sesión (sessionid/sessionid_ss/sid_tt) en TIKTOK_COOKIES.")
+              sys.exit(1)
 
           proy = json.load(open("proyecto_editorial.json", "r", encoding="utf-8"))
           modo = proy["modo"]
@@ -1560,18 +1631,24 @@ jobs:
           print(f"🎬 Subiendo a TikTok ({video_file}): {caption}")
 
           def cerrar_popups(page):
-              patrones = [r"aceptar todo", r"accept all", r"^entendido$", r"^got it$"]
-              for pat in patrones:
-                  try:
-                      btn = page.get_by_role("button", name=re.compile(pat, re.I)).first
-                      if btn.is_visible(timeout=800):
-                          btn.click(timeout=1500)
-                          page.wait_for_timeout(500)
-                  except Exception:
-                      pass
+              patrones = [
+                  r"^(Aceptar todo|Accept all|Permitir todas|Allow all)$",
+                  r"^(Entendido|Got it|Aceptar|OK|De acuerdo)$",
+                  r"^(Ahora no|Not now|Omitir|Skip|Cerrar|Close|Cancelar|Cancel)$",
+              ]
+              for ctx in [page] + list(page.frames):
+                  for pat in patrones:
+                      try:
+                          btn = ctx.get_by_role("button", name=re.compile(pat, re.I)).first
+                          if btn.count() > 0 and btn.is_visible(timeout=250):
+                              btn.click(timeout=1000)
+                              page.wait_for_timeout(300)
+                      except Exception:
+                          pass
 
-          def localizar_input_file(page):
-              for _ in range(18):
+          def localizar_input_file(page, intentos=18):
+              for _ in range(intentos):
+                  cerrar_popups(page)
                   for ctx in [page] + list(page.frames):
                       try:
                           loc = ctx.locator('input[type="file"]').first
@@ -1582,32 +1659,100 @@ jobs:
                   page.wait_for_timeout(2000)
               return None, None
 
+          use_headless = not bool(os.environ.get("DISPLAY"))
+          print(f"🖥️ Modo navegador: {'headless' if use_headless else 'Xvfb (headful)'}")
+
           with sync_playwright() as p:
               browser = p.chromium.launch(
-                  headless=True,
+                  headless=use_headless,
                   args=[
                       "--disable-blink-features=AutomationControlled",
                       "--no-sandbox",
                       "--disable-dev-shm-usage",
+                      "--window-size=1280,900",
                   ],
               )
+              # Sin user_agent falso: usa el UA nativo de Chromium para que coincidan Client Hints y UA
               context = browser.new_context(
                   viewport={"width": 1280, "height": 900},
                   locale="es-ES",
-                  user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                  timezone_id="Europe/Madrid",
               )
-              context.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined});")
-              context.add_cookies(clean_cookies)
+              context.add_init_script(
+                  "Object.defineProperty(navigator, 'webdriver', {get: () => undefined});"
+              )
+
+              try:
+                  context.add_cookies(clean_cookies)
+              except Exception as e:
+                  print(f"⚠️ add_cookies en bloque falló ({e}); cargando una por una...")
+                  ok_ck = 0
+                  for ck in clean_cookies:
+                      try:
+                          context.add_cookies([ck])
+                          ok_ck += 1
+                      except Exception as ce:
+                          print(f"  - Omitida '{ck['name']}': {ce}")
+                  print(f"🍪 Cookies cargadas individualmente: {ok_ck}/{len(clean_cookies)}")
 
               page = context.new_page()
-              page.goto("https://www.tiktok.com/tiktokstudio/upload?from=upload", wait_until="domcontentloaded", timeout=60000)
-              page.wait_for_timeout(5000)
-              cerrar_popups(page)
-              page.screenshot(path="tiktok_01_loaded.png", full_page=False)
-              print(f"🌐 URL cargada: {page.url}")
 
-              if "login" in page.url.lower():
-                  print("❌ ERROR: TikTok redirigió al login. Causas habituales: cookies caducadas o bloqueo de IP de GitHub Actions.")
+              # Paso 1: calentar sesión en home y diagnosticar estado real
+              try:
+                  r_home = page.goto("https://www.tiktok.com/", wait_until="domcontentloaded", timeout=60000)
+                  print(f"🏠 Home HTTP: {r_home.status if r_home else 'None'} | URL: {page.url}")
+              except Exception as e:
+                  print(f"⚠️ Error abriendo home: {e}")
+              page.wait_for_timeout(4000)
+              cerrar_popups(page)
+              page.screenshot(path="tiktok_01_home.png", full_page=False)
+
+              ua_real = page.evaluate("() => navigator.userAgent")
+              print(f"🌐 Browser v{browser.version} | UA: {ua_real[:110]}")
+
+              try:
+                  acc_info = page.evaluate("""async () => {
+                      try {
+                          const r = await fetch('/passport/web/account/info/', {credentials: 'include'});
+                          const j = await r.json();
+                          return {
+                              http: r.status,
+                              message: j.message || null,
+                              error_code: (j.data && j.data.error_code !== undefined) ? j.data.error_code : null,
+                              description: (j.data && j.data.description) ? String(j.data.description).slice(0, 120) : null,
+                              has_user: Boolean(j.data && j.data.user_id)
+                          };
+                      } catch (e) {
+                          return {http: -1, message: String(e).slice(0, 120)};
+                      }
+                  }""")
+                  print(f"🔍 ACCOUNT_INFO: {acc_info}")
+              except Exception as e:
+                  print(f"⚠️ No se pudo consultar account/info: {e}")
+
+              # Paso 2: navegar a TikTok Studio
+              upload_urls = [
+                  "https://www.tiktok.com/tiktokstudio/upload?from=upload",
+                  "https://www.tiktok.com/creator-center/upload?from=upload",
+              ]
+              en_upload = False
+              for u in upload_urls:
+                  resp = page.goto(u, wait_until="domcontentloaded", timeout=60000)
+                  page.wait_for_timeout(5500)
+                  cerrar_popups(page)
+                  print(f"📡 Intento {u} -> HTTP {resp.status if resp else 'None'} | URL final: {page.url}")
+                  if "login" not in page.url.lower():
+                      en_upload = True
+                      break
+
+              page.screenshot(path="tiktok_01_loaded.png", full_page=False)
+
+              if not en_upload:
+                  print(
+                      "❌ ERROR: TikTok redirigió al login tras comprobar sesión. "
+                      "Mira ACCOUNT_INFO arriba: si has_user=False con cookies recién exportadas, "
+                      "TikTok está bloqueando la IP de Azure/GitHub Actions (necesitarás self-hosted runner en tu PC o la API oficial)."
+                  )
                   browser.close()
                   sys.exit(1)
 
@@ -1722,7 +1867,11 @@ jobs:
                   sys.exit(1)
           PYTHON_TIKTOK
 
-          python3 /tmp/subir_tiktok.py
+          if command -v xvfb-run >/dev/null 2>&1; then
+            xvfb-run -a --server-args="-screen 0 1280x900x24" python3 /tmp/subir_tiktok.py
+          else
+            python3 /tmp/subir_tiktok.py
+          fi
 
       - name: "📸 Guardar capturas de diagnóstico de TikTok"
         if: always() && (env.DESTINO == 'tiktok' || env.DESTINO == 'ambas')
@@ -1760,5 +1909,5 @@ jobs:
           fi
 
           git add ultimos_equipos.txt ultimos_pexels_ids.txt
-          git commit -m "Memoria editorial v63.2" || echo "Sin cambios"
+          git commit -m "Memoria editorial v63.3" || echo "Sin cambios"
           git push origin main || echo "Push fallido"
