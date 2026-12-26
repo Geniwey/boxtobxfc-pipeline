@@ -1,24 +1,3 @@
-Atletico de Madrid
-Real Madrid 2022
-Dinamarca 1992
-Zidane Entrenador
-Marruecos 2022
-Deportivo 2004
-AC Milan 1991-93
-Rogerio Ceni
-Cristiano Ronaldo 2014
-Leicester City 2016
-Lionel Messi 2012
-Real Madrid
-Sadio Mané 2015
-Steaua Bucarest 1986
-Inglaterra
-Just Fontaine 1958
-Juventus
-Brasil
-Hakan Sukur 2002
-Grecia 2004
-Alemania
 Argentina
 AC Milan
 Arsenal Invencible
@@ -43,3 +22,4 @@ milan_58
 news_2023052d03
 news_a6938c6f65
 news_f26cc7bf1e
+posesion_mito
