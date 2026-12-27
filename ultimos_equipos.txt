@@ -1,4 +1,3 @@
-Arsenal Invencible
 Chelsea 2004-05
 Lewandowski 2015
 Nottingham Forest
@@ -23,3 +22,4 @@ news_f26cc7bf1e
 posesion_mito
 leverkusen_24
 liverpool_19
+barca_2011
