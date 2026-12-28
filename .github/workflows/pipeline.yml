@@ -4,7 +4,8 @@
 # - Fotos reales gratis (Wikimedia Commons) + Pexels sin repetir + 11 escenas
 # - Portada viral limpia en Frame 0 (sin "0", sin "¡ESCUCHA ESTE", sin subs)
 # - Subtítulos ASS karaoke + cama sonora + SFX + normalización -14 LUFS
-# - Anti-modal TUXModal-overlay por fases en TikTok + memoria Git YouTube/TikTok
+# - Diagnóstico cookies + warm-up + anti-modal TUXModal-overlay en TikTok
+# - Memoria Git YouTube/TikTok
 # ==============================================================================
 
 name: "Box to Box FC - Pro Sync Engine v64.0"
@@ -449,7 +450,6 @@ jobs:
 
           def clean_ascii_ui(s):
               s = str(s or "").strip()
-              # Elimina emojis para que Bebas Neue no pinte cuadros vacíos
               return re.sub(r'[^\w\sÁÉÍÓÚáéíóúÑñÜü.,:;!?¡¿%+/()\-]', '', s).strip()
 
           def sanitize_beat(b, fallback_q):
@@ -892,8 +892,8 @@ jobs:
           # ======================================================================
           # 2) WIKIMEDIA COMMONS (FOTOS REALES GRATIS) + PEXELS
           # ======================================================================
-          used_wiki = set(open("ultimos_wiki_urls.txt").read().splitlines()) if os.path.exists("ultimos_wiki_urls.txt") else set()
-          sess_wiki, new_wiki, wiki_cache = set(), [], {}
+          used_wiki = set(open("ultimos_wiki_urls.txt", encoding="utf-8").read().splitlines()) if os.path.exists("ultimos_wiki_urls.txt") else set()
+          sess_wiki, new_wiki = set(), []
           WIKI_UA = "BoxToBoxFC-Bot/1.0 (sports-editorial-video)"
           BAD_IMG = ("logo", "icon", "flag", "coat_of_arms", "map", "diagram", "chart", "signature",
                      "wordmark", "crest", "emblem", "locator", "stamp", "coin", "plaque", "medal",
@@ -954,11 +954,11 @@ jobs:
                   p = buscar_foto_wiki(f"{proy['protagonista']} football" if bt["g_idx"] % 2 == 0 else "football stadium night lights", f"bf{bt['g_idx']}")
               if p:
                   beat_photos[bt["g_idx"]] = p
-          open("nuevos_wiki_urls.txt", "w").write("\n".join(new_wiki))
+          open("nuevos_wiki_urls.txt", "w", encoding="utf-8").write("\n".join(new_wiki))
           print(f"Fotos Wikimedia descargadas: {len(beat_photos) + (1 if hero_photo else 0)}")
 
           pexels_key = os.environ.get("PEXELS_API_KEY", "").strip()
-          used_px = set(open("ultimos_pexels_ids.txt").read().splitlines()) if os.path.exists("ultimos_pexels_ids.txt") else set()
+          used_px = set(open("ultimos_pexels_ids.txt", encoding="utf-8").read().splitlines()) if os.path.exists("ultimos_pexels_ids.txt") else set()
           new_px, px_pool = [], []
           bad_px = ('baseball', 'rugby', 'cricket', 'hockey', 'basketball', 'tennis', 'golf', 'kid', 'child', 'dog', 'cat', 'fire', 'smoke', 'concert', 'beach', 'car')
           ok_px = ('soccer', 'football', 'stadium', 'goalkeeper', 'goal', 'pitch', 'crowd', 'arena')
@@ -991,7 +991,7 @@ jobs:
                                   break
                   except Exception:
                       continue
-          open("nuevos_pexels_ids.txt", "w").write("\n".join(new_px))
+          open("nuevos_pexels_ids.txt", "w", encoding="utf-8").write("\n".join(new_px))
           px_unused = list(px_pool)
           print(f"Clips Pexels descargados: {len(px_pool)}")
 
@@ -1085,7 +1085,8 @@ jobs:
               r = subprocess.run(["ffmpeg", "-y", "-stream_loop", "-1", "-ss", "0.2", "-i", raw_px, "-i", ov_p,
                                   "-t", f"{max(0.7, dur_s):.3f}", "-filter_complex", vf, "-map", "[outv]",
                                   "-c:v", "libx264", "-preset", "veryfast" if modo == "largo" else "fast",
-                                  "-crf", "21", "-r", "30", "-video_track_timescale", "30000", "-an", out_mp4],
+                                  "-crf", "20", "-pix_fmt", "yuv420p", "-r", "30",
+                                  "-video_track_timescale", "30000", "-an", out_mp4],
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
               return out_mp4 if (r.returncode == 0 and os.path.exists(out_mp4) and os.path.getsize(out_mp4) > 8000) else None
 
@@ -1095,7 +1096,7 @@ jobs:
               cmd = ["ffmpeg", "-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-s", f"{W}x{H}",
                      "-pix_fmt", "rgb24", "-r", str(fps), "-i", "-", "-c:v", "libx264",
                      "-preset", "veryfast" if modo == "largo" else "fast", "-crf", "20",
-                     "-pix_fmt", "yuv420p", "-video_track_timescale", "30000", "-an", out_mp4]
+                     "-pix_fmt", "yuv420p", "-r", str(fps), "-video_track_timescale", "30000", "-an", out_mp4]
               proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
               p_base = prep_photo(photo_path or hero_photo)
@@ -1393,7 +1394,6 @@ jobs:
               tw, th = 1280, 720
               th_bg = ImageOps.fit(Image.open(hero_photo).convert("RGB"), (tw, th), centering=(0.5, 0.25)) if hero_photo else GRAD_BG.resize((tw, th))
               th_bg = ImageEnhance.Contrast(ImageEnhance.Color(th_bg).enhance(1.2)).enhance(1.1)
-              ov_t = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
               ov_arr = np.zeros((th, tw, 4), dtype=np.uint8)
               xs = np.linspace(0.0, 1.0, tw, dtype=np.float32)[None, :]
               ov_arr[:, :, :3] = PAL["bg"]
@@ -1420,12 +1420,10 @@ jobs:
               v_f = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16).astype(np.float32) / 32768.0
           n_tot = len(v_f)
           t_arr = np.arange(n_tot, dtype=np.float32) / SR
-          # Cama deportiva sutil (pulso grave 120 BPM + pad)
           beat_env = np.exp(-((t_arr * 2.0) % 1.0) * 6.5)
           bass = np.sin(2 * np.pi * 55.0 * t_arr) * beat_env * 0.055
           pad = (np.sin(2 * np.pi * 110.0 * t_arr) + 0.5 * np.sin(2 * np.pi * 164.8 * t_arr)) * 0.015
           bed = bass + pad
-          # SFX whoosh/hit en cada corte de escena
           for bt in beats_timeline[1:]:
               idx0 = int(bt["start"] * SR)
               sfx_n = int(0.18 * SR)
@@ -1455,37 +1453,39 @@ jobs:
           c_hi = rgb_to_ass(PAL["accent"])
           c_kw = rgb_to_ass(PAL["primary_bright"])
           if modo == "short":
-              hdr_ass = f"""[Script Info]
-          ScriptType: v4.00+
-          PlayResX: 1080
-          PlayResY: 1920
-          WrapStyle: 2
+              hdr_ass = textwrap.dedent(f"""
+                  [Script Info]
+                  ScriptType: v4.00+
+                  PlayResX: 1080
+                  PlayResY: 1920
+                  WrapStyle: 2
 
-          [V4+ Styles]
-          Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-          Style: Sub,{font_name},84,&H00FFFFFF&,&H00FFFFFF&,&H00000000&,&H96000000&,-1,0,0,0,100,100,1,0,1,6,3,2,90,130,440,1
+                  [V4+ Styles]
+                  Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+                  Style: Sub,{font_name},84,&H00FFFFFF&,&H00FFFFFF&,&H00000000&,&H96000000&,-1,0,0,0,100,100,1,0,1,6,3,2,90,130,440,1
 
-          [Events]
-          Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
-          """
+                  [Events]
+                  Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
+              """).strip()
               g_size, min_t0 = 3, 0.28
           else:
-              hdr_ass = f"""[Script Info]
-          ScriptType: v4.00+
-          PlayResX: 1920
-          PlayResY: 1080
-          WrapStyle: 2
+              hdr_ass = textwrap.dedent(f"""
+                  [Script Info]
+                  ScriptType: v4.00+
+                  PlayResX: 1920
+                  PlayResY: 1080
+                  WrapStyle: 2
 
-          [V4+ Styles]
-          Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
-          Style: Sub,{font_name},62,&H00FFFFFF&,&H00FFFFFF&,&H00000000&,&H96000000&,-1,0,0,0,100,100,1,0,1,5,2,2,140,140,85,1
+                  [V4+ Styles]
+                  Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding
+                  Style: Sub,{font_name},62,&H00FFFFFF&,&H00FFFFFF&,&H00000000&,&H96000000&,-1,0,0,0,100,100,1,0,1,5,2,2,140,140,85,1
 
-          [Events]
-          Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
-          """
+                  [Events]
+                  Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
+              """).strip()
               g_size, min_t0 = 5, 0.15
 
-          ass_lines = [textwrap.dedent(hdr_ass).strip()]
+          ass_lines = [hdr_ass]
           for i in range(0, len(all_sub_words), g_size):
               grp = all_sub_words[i:i + g_size]
               if not grp:
@@ -1548,7 +1548,7 @@ jobs:
           csec = os.environ.get("YOUTUBE_CLIENT_SECRET", "").strip()
           rtok = os.environ.get("YOUTUBE_REFRESH_TOKEN", "").strip()
           if not (cid and csec and rtok):
-              print("AVISO: Faltan secretos de YouTube (YOUTUBE_CLIENT_ID / SECRET / REFRESH_TOKEN).")
+              print("::warning::Faltan secretos de YouTube (YOUTUBE_CLIENT_ID / SECRET / REFRESH_TOKEN).")
               sys.exit(0)
 
           proy = json.load(open("proyecto_editorial.json", "r", encoding="utf-8"))
@@ -1583,12 +1583,12 @@ jobs:
                   yt.thumbnails().set(videoId=vid, media_body=MediaFileUpload("miniatura_yt.jpg")).execute()
                   print("Miniatura YouTube subida OK.")
               except Exception as e:
-                  print(f"AVISO miniatura YT: {e}")
+                  print(f"::warning::Miniatura YT falló: {e}")
           open("/tmp/yt_ok", "w").write("1")
           PYTHON_YT
           python3 /tmp/upload_youtube.py
 
-      - name: "Publicar en TikTok (Playwright + Anti-Modal TUXModal-overlay)"
+      - name: "Publicar en TikTok (Playwright + Diagnóstico + Anti-Modal)"
         if: env.DESTINO == 'tiktok' || env.DESTINO == 'ambas'
         timeout-minutes: 12
         env:
@@ -1596,51 +1596,95 @@ jobs:
           TIKTOK_COOKIES_JSON: ${{ secrets.TIKTOK_COOKIES_JSON }}
         run: |
           cat << 'PYTHON_TT' > /tmp/upload_tiktok.py
-          import os, sys, json, time
+          import os, sys, json, time, base64
+          from datetime import datetime, timezone
+          from urllib.parse import urlparse
           from playwright.sync_api import sync_playwright
           sys.stdout.reconfigure(encoding='utf-8')
 
+          AUTH_KEYS = ("sessionid", "sessionid_ss", "sid_tt", "sid_guard", "uid_tt")
           raw_ck = (os.environ.get("TIKTOK_COOKIES") or os.environ.get("TIKTOK_COOKIES_JSON") or "").strip()
           if not raw_ck:
-              print("ERROR: Falta el secreto TIKTOK_COOKIES / TIKTOK_COOKIES_JSON.")
+              print("::error::Falta el secreto TIKTOK_COOKIES / TIKTOK_COOKIES_JSON.")
               sys.exit(0)
 
           def cargar_cookies(raw):
+              txt = raw.strip()
+              if not txt.startswith(("[", "{")):
+                  try:
+                      dec = base64.b64decode(txt).decode("utf-8").strip()
+                      if dec.startswith(("[", "{")):
+                          txt = dec
+                          print("Formato detectado: Base64 -> JSON")
+                  except Exception:
+                      pass
               out = []
               try:
-                  data = json.loads(raw)
+                  data = json.loads(txt)
                   if isinstance(data, dict) and "cookies" in data:
                       data = data["cookies"]
+                  if not isinstance(data, list):
+                      print("::error::TIKTOK_COOKIES no contiene una lista JSON de cookies.")
+                      return []
                   for c in data:
-                      if not isinstance(c, dict) or "name" not in c or "value" not in c:
+                      if not isinstance(c, dict) or not c.get("name") or "value" not in c:
                           continue
+                      domain = str(c.get("domain") or ".tiktok.com").strip()
+                      path = str(c.get("path") or "/").strip() or "/"
                       nc = {
                           "name": str(c["name"]),
                           "value": str(c["value"]),
-                          "domain": str(c.get("domain") or ".tiktok.com"),
-                          "path": str(c.get("path") or "/")
+                          "domain": domain,
+                          "path": path
                       }
-                      if "httpOnly" in c: nc["httpOnly"] = bool(c["httpOnly"])
-                      if "secure" in c: nc["secure"] = bool(c["secure"])
+                      if "httpOnly" in c:
+                          nc["httpOnly"] = bool(c["httpOnly"])
+                      if "secure" in c:
+                          nc["secure"] = bool(c["secure"])
                       exp = c.get("expirationDate", c.get("expires"))
                       try:
-                          if exp and float(exp) > 0:
-                              nc["expires"] = float(exp)
+                          if exp is not None and float(exp) > 0:
+                              exp_f = float(exp)
+                              if exp_f > 1e12:
+                                  exp_f /= 1000.0
+                              nc["expires"] = exp_f
                       except Exception:
                           pass
                       ss = str(c.get("sameSite") or "").lower()
-                      if ss in ("none", "no_restriction"): nc["sameSite"] = "None"
-                      elif ss == "lax": nc["sameSite"] = "Lax"
-                      elif ss == "strict": nc["sameSite"] = "Strict"
+                      if ss in ("none", "no_restriction"):
+                          nc["sameSite"] = "None"
+                          nc["secure"] = True
+                      elif ss == "lax":
+                          nc["sameSite"] = "Lax"
+                      elif ss == "strict":
+                          nc["sameSite"] = "Strict"
                       out.append(nc)
               except Exception as e:
-                  print(f"ERROR parseando cookies JSON: {e}")
+                  print(f"::error::Error parseando cookies JSON: {e}")
               return out
 
+          def resumen_cookies(lista, etiqueta):
+              now_ts = time.time()
+              print(f"--- Diagnóstico cookies [{etiqueta}]: {len(lista)} cookies ---")
+              present = []
+              for c in lista:
+                  nm = c.get("name", "")
+                  if nm in AUTH_KEYS:
+                      exp = c.get("expires")
+                      if exp and exp > 0:
+                          dt = datetime.fromtimestamp(exp, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+                          estado = "EXPIRADA" if exp <= now_ts else "VIGENTE"
+                          exp_txt = f"{dt} ({estado})"
+                      else:
+                          exp_txt = "sesión (sin fecha)"
+                      print(f"  * {nm} | domain={c.get('domain')} | secure={c.get('secure')} | {exp_txt}")
+                      present.append(nm)
+              if not present:
+                  print("  * AVISO: Ninguna cookie de sesión (sessionid / sid_tt / sid_guard) presente.")
+              return present
+
           def cerrar_modales(page, phase="before_upload"):
-              # phase: before_upload | before_post | after_post
               if phase == "after_post":
-                  # SOLO confirmar publicación, nunca cancelar
                   for txt in ("Publicar ahora", "Post now", "Seguir publicando", "Continue to post", "Continuar"):
                       try:
                           btn = page.get_by_role("button", name=txt)
@@ -1673,7 +1717,6 @@ jobs:
                   time.sleep(0.3)
               except Exception:
                   pass
-              # Oculta overlays TUXModal que bloquean puntero SIN tocar diálogos de confirmación
               try:
                   page.evaluate("""() => {
                       const keepWords = ['publicar ahora', 'post now', 'continue to post', 'seguir publicando'];
@@ -1694,61 +1737,124 @@ jobs:
           caption = f"{proy['titulo']}\n\n{proy['descripcion']}"[:2100]
           cookies = cargar_cookies(raw_ck)
           if not cookies:
-              print("ERROR: No hay cookies válidas para TikTok.")
+              print("::error::No hay cookies válidas para TikTok.")
+              sys.exit(0)
+
+          auth_inicial = resumen_cookies(cookies, "DESDE SECRETO")
+          if not any(k in auth_inicial for k in ("sessionid", "sessionid_ss", "sid_tt")):
+              print("::error::Faltan sessionid/sessionid_ss/sid_tt en TIKTOK_COOKIES. Exporta desde www.tiktok.com con sesión abierta.")
+              sys.exit(0)
+
+          now_ts = time.time()
+          sess_exp = [c["expires"] for c in cookies if c["name"] in ("sessionid", "sessionid_ss") and c.get("expires", 0) > 0]
+          if sess_exp and max(sess_exp) <= now_ts:
+              print("::error::La cookie sessionid del secreto YA tiene fecha de caducidad pasada.")
               sys.exit(0)
 
           video_path = os.path.abspath("video_final.mp4")
           with sync_playwright() as p:
               browser = p.chromium.launch(
                   headless=False,
-                  args=["--disable-blink-features=AutomationControlled", "--no-sandbox", "--disable-dev-shm-usage"]
+                  args=[
+                      "--disable-blink-features=AutomationControlled",
+                      "--no-sandbox",
+                      "--disable-dev-shm-usage",
+                      "--disable-gpu",
+                      "--window-size=1280,900",
+                      "--lang=es-ES"
+                  ]
               )
+              # Sin spoofing de Windows/Chrome 131 para no chocar con headers reales de Linux Chromium
               ctx = browser.new_context(
                   viewport={"width": 1280, "height": 900},
                   locale="es-ES",
-                  timezone_id="Europe/Madrid",
-                  user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                  timezone_id="Europe/Madrid"
               )
               ctx.add_init_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined});")
-              ctx.add_cookies(cookies)
+              try:
+                  ctx.add_cookies(cookies)
+              except Exception as e:
+                  print(f"AVISO add_cookies en bloque ({e}), cargando una a una...")
+                  for ck in cookies:
+                      try:
+                          ctx.add_cookies([ck])
+                      except Exception as e2:
+                          print(f"  - Cookie omitida ({ck.get('name')}): {e2}")
+
               page = ctx.new_page()
               page.set_default_timeout(30000)
 
-              for url_try in ("https://www.tiktok.com/tiktokstudio/upload?from=webapp", "https://www.tiktok.com/creator-center/upload"):
+              # 1) Warm-up en home para que TikTok reconozca/valide la sesión antes de abrir Studio
+              try:
+                  page.goto("https://www.tiktok.com/", wait_until="domcontentloaded", timeout=45000)
+                  time.sleep(4)
+                  print(f"Home URL: {page.url} | Título: {page.title()}")
+              except Exception as e:
+                  print(f"AVISO warm-up home: {e}")
+
+              auth_post_home = resumen_cookies(ctx.cookies("https://www.tiktok.com"), "TRAS ABRIR TIKTOK.COM")
+              if not any(k in auth_post_home for k in ("sessionid", "sessionid_ss", "sid_tt")):
+                  print("::error::TikTok eliminó/revocó sessionid al abrir la web (sesión cerrada en origen o bloqueo por IP datacenter).")
+
+              # 2) Probar rutas de subida de TikTok Studio
+              urls_subida = (
+                  "https://www.tiktok.com/tiktokstudio/upload?from=webapp",
+                  "https://www.tiktok.com/tiktokstudio/upload?from=upload",
+                  "https://www.tiktok.com/creator-center/upload"
+              )
+              for url_try in urls_subida:
                   try:
                       page.goto(url_try, wait_until="domcontentloaded", timeout=45000)
                       time.sleep(5)
-                      if "/login" not in page.url.lower():
+                      path_now = urlparse(page.url).path.lower()
+                      print(f"Intento {url_try} -> URL final: {page.url} | Título: {page.title()}")
+                      if "/login" not in path_now:
                           break
-                  except Exception:
+                  except Exception as e:
+                      print(f"AVISO goto {url_try}: {e}")
                       continue
 
               page.screenshot(path="tt_01_loaded.png", full_page=False)
-              if "/login" in page.url.lower():
-                  print("ERROR: Cookies expiradas (redirigido a /login). Vuelve a exportar TIKTOK_COOKIES.")
-                  browser.close(); sys.exit(0)
+              try:
+                  btxt_init = (page.locator("body").inner_text() or "").lower()
+              except Exception:
+                  btxt_init = ""
+
+              if any(w in btxt_init for w in ("verify to continue", "arrastra el control", "captcha", "verifica para continuar")):
+                  print("::error::TikTok mostró captcha o verificación de seguridad (posible bloqueo por IP de GitHub Actions). Revisa tt_01_loaded.png.")
+                  browser.close()
+                  sys.exit(0)
+
+              if "/login" in urlparse(page.url).path.lower():
+                  resumen_cookies(ctx.cookies("https://www.tiktok.com"), "AL REDIRIGIR A /LOGIN")
+                  print("::error::TikTok redirigió a /login. Revisa tt_01_loaded.png y el diagnóstico de sessionid arriba.")
+                  browser.close()
+                  sys.exit(0)
 
               cerrar_modales(page, "before_upload")
 
-              # Localizar input file (página principal o iframes)
               f_inp = None
               for _ in range(15):
                   if page.locator('input[type="file"]').count() > 0:
-                      f_inp = page.locator('input[type="file"]').first; break
+                      f_inp = page.locator('input[type="file"]').first
+                      break
                   for fr in page.frames:
                       if fr.locator('input[type="file"]').count() > 0:
-                          f_inp = fr.locator('input[type="file"]').first; break
-                  if f_inp: break
+                          f_inp = fr.locator('input[type="file"]').first
+                          break
+                  if f_inp:
+                      break
                   cerrar_modales(page, "before_upload")
                   time.sleep(2)
               if not f_inp:
-                  print("ERROR: No se encontró input de vídeo en TikTok Studio.")
-                  page.screenshot(path="tt_02_ready.png"); browser.close(); sys.exit(0)
+                  print(f"::error::No se encontró input de vídeo en TikTok Studio (URL: {page.url}).")
+                  page.screenshot(path="tt_02_ready.png")
+                  browser.close()
+                  sys.exit(0)
 
               f_inp.set_input_files(video_path)
               print("Archivo subiendo a TikTok Studio...")
 
-              # Esperar editor de descripción + procesamiento
               editor = None
               for _ in range(60):
                   time.sleep(3)
@@ -1759,6 +1865,11 @@ jobs:
                       post_btn = page.locator('button[data-e2e="post_video_button"]').first
                       if post_btn.count() > 0 and post_btn.is_enabled():
                           break
+                      pb_es = page.get_by_role("button", name="Publicar", exact=True)
+                      pb_en = page.get_by_role("button", name="Post", exact=True)
+                      if (pb_es.count() > 0 and pb_es.first.is_enabled()) or (pb_en.count() > 0 and pb_en.first.is_enabled()):
+                          break
+
               time.sleep(4)
               if editor:
                   editor.click(force=True)
@@ -1767,7 +1878,6 @@ jobs:
                   page.keyboard.insert_text(caption)
                   time.sleep(1.5)
 
-              # Asegurar visibilidad pública si aparece "Solo yo"
               try:
                   body_txt = page.locator("body").inner_text().lower()
                   if "solo yo" in body_txt or "only me" in body_txt:
@@ -1777,40 +1887,52 @@ jobs:
                               time.sleep(0.8)
                               for pub in ('text="Todos"', 'text="Everyone"', 'text="Public"'):
                                   if page.locator(pub).count() > 0:
-                                      page.locator(pub).first.click(force=True); break
+                                      page.locator(pub).first.click(force=True)
+                                      break
               except Exception:
                   pass
 
-              # Portada personalizada opcional (Frame 0 YA es la portada viral limpia)
               if os.path.exists("portada_short.jpg"):
                   try:
                       ec = page.locator('button:has-text("Editar portada"), button:has-text("Edit cover")').first
                       if ec.count() > 0 and ec.is_visible():
-                          ec.click(timeout=3000); time.sleep(1.2)
+                          ec.click(timeout=3000)
+                          time.sleep(1.2)
                           up_cov = page.locator('input[type="file"][accept*="image"]').first
                           if up_cov.count() > 0:
                               up_cov.set_input_files(os.path.abspath("portada_short.jpg"))
                               time.sleep(1.5)
                               cf = page.locator('button:has-text("Confirmar"), button:has-text("Confirm")').first
-                              if cf.count() > 0: cf.click(timeout=3000); time.sleep(1.0)
+                              if cf.count() > 0:
+                                  cf.click(timeout=3000)
+                                  time.sleep(1.0)
                   except Exception:
                       cerrar_modales(page, "before_post")
 
               cerrar_modales(page, "before_post")
               page.screenshot(path="tt_02_ready.png", full_page=False)
 
-              # Click en Publicar
               clicked_post = False
-              for sel in ('button[data-e2e="post_video_button"]', 'button:has-text("Publicar")', 'button:has-text("Post")'):
-                  loc = page.locator(sel).first
-                  if loc.count() > 0 and loc.is_visible():
-                      loc.scroll_into_view_if_needed()
-                      try:
-                          loc.click(timeout=6000); clicked_post = True
-                      except Exception:
-                          cerrar_modales(page, "before_post")
-                          loc.click(force=True, timeout=6000); clicked_post = True
-                      break
+              candidatos_post = [
+                  page.locator('button[data-e2e="post_video_button"]').first,
+                  page.get_by_role("button", name="Publicar", exact=True).first,
+                  page.get_by_role("button", name="Post", exact=True).first
+              ]
+              for loc in candidatos_post:
+                  try:
+                      if loc.count() > 0 and loc.is_visible():
+                          loc.scroll_into_view_if_needed()
+                          try:
+                              loc.click(timeout=6000)
+                              clicked_post = True
+                          except Exception:
+                              cerrar_modales(page, "before_post")
+                              loc.click(force=True, timeout=6000)
+                              clicked_post = True
+                          break
+                  except Exception:
+                      continue
+
               if not clicked_post:
                   clicked_post = page.evaluate("""() => {
                       const btns = Array.from(document.querySelectorAll('button'));
@@ -1821,7 +1943,6 @@ jobs:
               time.sleep(3)
               cerrar_modales(page, "after_post")
 
-              # Esperar confirmación real de subida
               ok = False
               for _ in range(18):
                   time.sleep(2.5)
@@ -1829,7 +1950,8 @@ jobs:
                   u = page.url.lower()
                   bt = (page.locator("body").inner_text() or "").lower()
                   if any(k in u for k in ("/content", "/manage")) or any(k in bt for k in ("se está subiendo", "se ha publicado", "uploaded", "your video is being uploaded", "manage your posts")):
-                      ok = True; break
+                      ok = True
+                      break
 
               page.screenshot(path="tt_03_result.png", full_page=False)
               browser.close()
@@ -1837,7 +1959,7 @@ jobs:
                   print("TikTok publicado OK.")
                   open("/tmp/tt_ok", "w").write("1")
               else:
-                  print("AVISO: No se confirmó publicación automática; revisa tt_03_result.png en Artifacts.")
+                  print(f"::warning::No se confirmó publicación automática (URL: {page.url}); revisa tt_03_result.png en Artifacts.")
           PYTHON_TT
           xvfb-run -a --server-args="-screen 0 1280x900x24" python3 /tmp/upload_tiktok.py
 
@@ -1861,11 +1983,11 @@ jobs:
       - name: "Guardar memoria Git (temas, fotos Wikimedia y clips Pexels)"
         if: always()
         run: |
-          if [ -f /tmp/yt_ok ] || [ -f /tmp/tt_ok ]; then
+          if { [ -f /tmp/yt_ok ] || [ -f /tmp/tt_ok ]; } && [ -f proyecto_editorial.json ]; then
             python3 -c '
-          import json
+          import json, os
           p = json.load(open("proyecto_editorial.json", encoding="utf-8"))
-          prev = [l.strip() for l in open("ultimos_equipos.txt", encoding="utf-8") if l.strip()] if __import__("os").path.exists("ultimos_equipos.txt") else []
+          prev = [l.strip() for l in open("ultimos_equipos.txt", encoding="utf-8") if l.strip()] if os.path.exists("ultimos_equipos.txt") else []
           if p["id_tema"] not in prev: prev.append(p["id_tema"])
           open("ultimos_equipos.txt", "w", encoding="utf-8").write("\n".join(prev[-25:]) + "\n")
           '
