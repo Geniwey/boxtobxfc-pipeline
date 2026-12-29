@@ -1,10 +1,10 @@
-# ==============================================================================
+# # ==============================================================================
 # BOX TO BOX FC - PRO SYNC ENGINE v64.0 (COMPLETO)
 # - Storyboard JSON beat a beat: voz, datos, colores e imágenes 100% fieles
 # - Fotos reales gratis (Wikimedia Commons) + Pexels sin repetir + 11 escenas
 # - Portada viral limpia en Frame 0 (sin "0", sin "¡ESCUCHA ESTE", sin subs)
 # - Subtítulos ASS karaoke + cama sonora + SFX + normalización -14 LUFS
-# - Diagnóstico cookies + warm-up + anti-modal TUXModal-overlay en TikTok
+# - Diagnóstico cookies + warm-up + detector login wall + anti-modal TikTok
 # - Memoria Git YouTube/TikTok
 # ==============================================================================
 
@@ -883,7 +883,6 @@ jobs:
           if voice_rms < 0.005:
               print("ERROR: pista de voz muda."); sys.exit(1)
 
-          # Capítulos YouTube (formato 00:00 Título)
           with open("youtube_chapters.txt", "w", encoding="utf-8") as f_ch:
               for ci, c in enumerate(capitulos_audio):
                   sec = 0 if ci == 0 else int(c["start"])
@@ -1373,7 +1372,6 @@ jobs:
               proc.wait()
               return out_mp4
 
-          # Render de cada beat en orden exacto
           clip_paths = []
           for bt in beats_timeline:
               gi = bt["g_idx"]
@@ -1389,7 +1387,6 @@ jobs:
               clip_paths.append(render_scene(sc, bt, beat_photos.get(gi), out_c, dur_b, is_cover=(gi == 0), kb=gi))
           print(f"Clips renderizados: {len(clip_paths)}")
 
-          # Miniatura 16:9 YouTube si modo largo
           if modo == "largo":
               tw, th = 1280, 720
               th_bg = ImageOps.fit(Image.open(hero_photo).convert("RGB"), (tw, th), centering=(0.5, 0.25)) if hero_photo else GRAD_BG.resize((tw, th))
@@ -1406,7 +1403,6 @@ jobs:
                   draw_txt(dr_t, 72, 430 + li * 82, ln, ft_m, (255, 255, 255, 255), "left", stroke_w=6)
               th_im.convert("RGB").save("miniatura_yt.jpg", quality=94)
 
-          # Concatenación exacta de clips
           with open("/tmp/concat.txt", "w", encoding="utf-8") as fc:
               for cp in clip_paths:
                   fc.write(f"file '{cp}'\n")
@@ -1507,7 +1503,6 @@ jobs:
                   ass_lines.append(f"Dialogue: 0,{ass_ts(st)},{ass_ts(en)},Sub,,0,0,0,,{' '.join(parts)}")
           open("/tmp/subs.ass", "w", encoding="utf-8").write("\n".join(ass_lines) + "\n")
 
-          # Mux final con subtítulos quemados
           r_mux = subprocess.run([
               "ffmpeg", "-y", "-i", "/tmp/video_raw.mp4", "-i", "/tmp/audio_master.m4a",
               "-vf", f"ass=/tmp/subs.ass:fontsdir={fonts_dir}",
@@ -1523,7 +1518,6 @@ jobs:
                   "-shortest", "-movflags", "+faststart", "video_final.mp4"
               ], check=True)
 
-          # Verificación ffprobe
           pr = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration,size", "-of", "json", "video_final.mp4"], text=True)
           info = json.loads(pr)["format"]
           print(f"VIDEO FINAL OK: {float(info['duration']):.1f}s | {int(info['size'])/1024/1024:.2f} MB | {W}x{H}")
@@ -1602,7 +1596,7 @@ jobs:
           from playwright.sync_api import sync_playwright
           sys.stdout.reconfigure(encoding='utf-8')
 
-          AUTH_KEYS = ("sessionid", "sessionid_ss", "sid_tt", "sid_guard", "uid_tt")
+          AUTH_KEYS = ("sessionid", "sessionid_ss", "sid_tt", "sid_guard", "uid_tt", "ttwid", "odin_tt", "store-idc", "store-country-code")
           raw_ck = (os.environ.get("TIKTOK_COOKIES") or os.environ.get("TIKTOK_COOKIES_JSON") or "").strip()
           if not raw_ck:
               print("::error::Falta el secreto TIKTOK_COOKIES / TIKTOK_COOKIES_JSON.")
@@ -1680,8 +1674,33 @@ jobs:
                       print(f"  * {nm} | domain={c.get('domain')} | secure={c.get('secure')} | {exp_txt}")
                       present.append(nm)
               if not present:
-                  print("  * AVISO: Ninguna cookie de sesión (sessionid / sid_tt / sid_guard) presente.")
+                  print("  * AVISO: Ninguna cookie de sesión relevante presente.")
               return present
+
+          def es_muro_login(page):
+              u = (page.url or "").lower()
+              path_now = urlparse(u).path.lower()
+              if "/login" in path_now:
+                  return True, "ruta /login"
+              try:
+                  title = (page.title() or "").lower()
+              except Exception:
+                  title = ""
+              if any(k in title for k in ("iniciar sesión", "log in", "sign in")):
+                  return True, f"título '{page.title()}'"
+              try:
+                  txt = (page.locator("body").inner_text(timeout=3000) or "").lower()
+              except Exception:
+                  txt = ""
+              has_file = page.locator('input[type="file"]').count() > 0 or any(
+                  fr.locator('input[type="file"]').count() > 0 for fr in page.frames
+              )
+              if not has_file and any(k in txt for k in (
+                  "inicia sesión para continuar", "iniciar sesión en tiktok",
+                  "log in to tiktok", "scan qr code", "inicia sesión con"
+              )):
+                  return True, "muro de login en DOM sin input de vídeo"
+              return False, ""
 
           def cerrar_modales(page, phase="before_upload"):
               if phase == "after_post":
@@ -1742,7 +1761,7 @@ jobs:
 
           auth_inicial = resumen_cookies(cookies, "DESDE SECRETO")
           if not any(k in auth_inicial for k in ("sessionid", "sessionid_ss", "sid_tt")):
-              print("::error::Faltan sessionid/sessionid_ss/sid_tt en TIKTOK_COOKIES. Exporta desde www.tiktok.com con sesión abierta.")
+              print("::error::Faltan sessionid/sessionid_ss/sid_tt en TIKTOK_COOKIES.")
               sys.exit(0)
 
           now_ts = time.time()
@@ -1752,6 +1771,7 @@ jobs:
               sys.exit(0)
 
           video_path = os.path.abspath("video_final.mp4")
+          final_url = ""
           with sync_playwright() as p:
               browser = p.chromium.launch(
                   headless=False,
@@ -1764,7 +1784,6 @@ jobs:
                       "--lang=es-ES"
                   ]
               )
-              # Sin spoofing de Windows/Chrome 131 para no chocar con headers reales de Linux Chromium
               ctx = browser.new_context(
                   viewport={"width": 1280, "height": 900},
                   locale="es-ES",
@@ -1784,7 +1803,7 @@ jobs:
               page = ctx.new_page()
               page.set_default_timeout(30000)
 
-              # 1) Warm-up en home para que TikTok reconozca/valide la sesión antes de abrir Studio
+              # 1) Warm-up en home
               try:
                   page.goto("https://www.tiktok.com/", wait_until="domcontentloaded", timeout=45000)
                   time.sleep(4)
@@ -1792,46 +1811,52 @@ jobs:
               except Exception as e:
                   print(f"AVISO warm-up home: {e}")
 
-              auth_post_home = resumen_cookies(ctx.cookies("https://www.tiktok.com"), "TRAS ABRIR TIKTOK.COM")
+              auth_post_home = resumen_cookies(ctx.cookies(["https://www.tiktok.com", "https://www.tiktok.com/tiktokstudio"]), "TRAS ABRIR TIKTOK.COM")
               if not any(k in auth_post_home for k in ("sessionid", "sessionid_ss", "sid_tt")):
-                  print("::error::TikTok eliminó/revocó sessionid al abrir la web (sesión cerrada en origen o bloqueo por IP datacenter).")
+                  print("::error::TikTok no mantuvo sessionid en el contexto del navegador.")
 
-              # 2) Probar rutas de subida de TikTok Studio
+              # 2) Probar rutas de Studio verificando si hay muro de login real
               urls_subida = (
                   "https://www.tiktok.com/tiktokstudio/upload?from=webapp",
                   "https://www.tiktok.com/tiktokstudio/upload?from=upload",
-                  "https://www.tiktok.com/creator-center/upload"
+                  "https://www.tiktok.com/creator-center/upload",
+                  "https://www.tiktok.com/tiktokstudio"
               )
+              login_motivo = ""
               for url_try in urls_subida:
                   try:
                       page.goto(url_try, wait_until="domcontentloaded", timeout=45000)
                       time.sleep(5)
-                      path_now = urlparse(page.url).path.lower()
-                      print(f"Intento {url_try} -> URL final: {page.url} | Título: {page.title()}")
-                      if "/login" not in path_now:
+                      cerrar_modales(page, "before_upload")
+                      time.sleep(1.5)
+                      es_login, motivo = es_muro_login(page)
+                      print(f"Intento {url_try} -> URL final: {page.url} | Título: {page.title()} | login={es_login} ({motivo})")
+                      if not es_login:
+                          login_motivo = ""
                           break
+                      login_motivo = motivo
                   except Exception as e:
                       print(f"AVISO goto {url_try}: {e}")
                       continue
 
               page.screenshot(path="tt_01_loaded.png", full_page=False)
+              final_url = page.url
+
               try:
-                  btxt_init = (page.locator("body").inner_text() or "").lower()
+                  btxt_init = (page.locator("body").inner_text(timeout=3000) or "").lower()
               except Exception:
                   btxt_init = ""
 
               if any(w in btxt_init for w in ("verify to continue", "arrastra el control", "captcha", "verifica para continuar")):
-                  print("::error::TikTok mostró captcha o verificación de seguridad (posible bloqueo por IP de GitHub Actions). Revisa tt_01_loaded.png.")
+                  print("::error::TikTok mostró captcha o verificación de seguridad (IP de datacenter). Revisa tt_01_loaded.png.")
                   browser.close()
                   sys.exit(0)
 
-              if "/login" in urlparse(page.url).path.lower():
-                  resumen_cookies(ctx.cookies("https://www.tiktok.com"), "AL REDIRIGIR A /LOGIN")
-                  print("::error::TikTok redirigió a /login. Revisa tt_01_loaded.png y el diagnóstico de sessionid arriba.")
+              if login_motivo:
+                  resumen_cookies(ctx.cookies(["https://www.tiktok.com", "https://www.tiktok.com/tiktokstudio"]), "BLOQUEADO EN LOGIN")
+                  print(f"::error::TikTok Studio bloqueó la sesión ({login_motivo}). Revisa tt_01_loaded.png; suele indicar sesión cerrada en servidor o bloqueo por IP de GitHub Actions.")
                   browser.close()
                   sys.exit(0)
-
-              cerrar_modales(page, "before_upload")
 
               f_inp = None
               for _ in range(15):
@@ -1849,6 +1874,7 @@ jobs:
               if not f_inp:
                   print(f"::error::No se encontró input de vídeo en TikTok Studio (URL: {page.url}).")
                   page.screenshot(path="tt_02_ready.png")
+                  final_url = page.url
                   browser.close()
                   sys.exit(0)
 
@@ -1954,12 +1980,13 @@ jobs:
                       break
 
               page.screenshot(path="tt_03_result.png", full_page=False)
+              final_url = page.url
               browser.close()
               if ok:
                   print("TikTok publicado OK.")
                   open("/tmp/tt_ok", "w").write("1")
               else:
-                  print(f"::warning::No se confirmó publicación automática (URL: {page.url}); revisa tt_03_result.png en Artifacts.")
+                  print(f"::warning::No se confirmó publicación automática (URL: {final_url}); revisa tt_03_result.png en Artifacts.")
           PYTHON_TT
           xvfb-run -a --server-args="-screen 0 1280x900x24" python3 /tmp/upload_tiktok.py
 
